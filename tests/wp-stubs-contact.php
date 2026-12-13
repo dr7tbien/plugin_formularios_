@@ -161,8 +161,8 @@ function nocache_headers()
 
 function current_user_can($capability)
 {
-    unset($capability);
-    return true;
+    global $test_denied_capabilities;
+    return !in_array($capability, (array) $test_denied_capabilities, true);
 }
 
 function esc_html__($text, $domain = 'default')

@@ -29,6 +29,29 @@ final class Formularios_PW_Updater
         add_filter('plugins_api', array($this, 'filter_plugin_information'), 20, 3);
         add_action('delete_site_transient_update_plugins', array($this, 'clear_release_cache'));
         add_action('upgrader_process_complete', array($this, 'clear_cache_after_upgrade'), 10, 2);
+        // Antes de que WordPress ejecute wp_update_plugins() (prioridad 10) en esa pantalla.
+        add_action('load-update-core.php', array($this, 'handle_forced_check'), 5);
+    }
+
+    /**
+     * handle_forced_check - Hace que «Comprobar de nuevo» consulte GitHub de verdad.
+     *
+     * El enlace `update-core.php?force-check=1` solo fuerza en WordPress la comprobación del
+     * núcleo: no borra el transient `update_plugins`, así que no se dispara
+     * `delete_site_transient_update_plugins` y la release guardada (hasta 6 horas, o 30
+     * minutos si GitHub falló) seguía usándose. Además, WordPress omite la comprobación de
+     * plugins si la última fue hace menos de un minuto. Por eso se borran ambas cachés.
+     *
+     * @return void
+     */
+    public function handle_forced_check(): void
+    {
+        if (empty($_GET['force-check']) || !current_user_can('update_plugins')) {
+            return;
+        }
+
+        $this->clear_release_cache();
+        delete_site_transient('update_plugins');
     }
 
     /**

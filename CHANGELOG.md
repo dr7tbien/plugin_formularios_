@@ -2,6 +2,16 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.7.1
+
+- Corregido: «Comprobar de nuevo» en **Escritorio > Actualizaciones** consulta GitHub de
+  verdad. Antes la release quedaba guardada hasta 6 horas (30 minutos si GitHub había
+  fallado) porque ese enlace no borra el transient `update_plugins` y no se disparaba la
+  limpieza de la caché del actualizador. Ahora `update-core.php?force-check=1`, solo para
+  usuarios con permiso `update_plugins`, borra esa caché y `update_plugins`, de modo que
+  WordPress tampoco omite la comprobación por haberla hecho hace menos de un minuto.
+- Pruebas de la comprobación forzada, la caché de fallos y el permiso requerido.
+
 ## 0.7.0
 
 - ALTCHA como protección principal, integrado en el plugin y sin CDN: el reto se genera y

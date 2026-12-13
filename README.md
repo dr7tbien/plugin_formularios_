@@ -199,9 +199,18 @@ https://github.com/dr7tbien/plugin_formularios_
 
 WordPress compara la etiqueta normalizada de la release con la versión instalada mediante
 `version_compare()`. Solo muestra una actualización cuando la versión remota es superior.
-Las respuestas se guardan temporalmente durante seis horas; los errores se recuerdan durante
-treinta minutos para no insistir contra GitHub. La caché se elimina al terminar una
-actualización del plugin.
+Las respuestas se guardan temporalmente durante seis horas en el transient de sitio
+`formularios_pw_github_release`; los errores se recuerdan durante treinta minutos para no
+insistir contra GitHub. La caché se elimina al terminar una actualización del plugin y,
+desde la 0.7.1, al pulsar **Comprobar de nuevo** en **Escritorio > Actualizaciones**
+(`update-core.php?force-check=1`, solo con el permiso `update_plugins`). En ese caso también
+se borra el transient `update_plugins` para que WordPress repita la comprobación de plugins
+aunque la última sea de hace menos de un minuto.
+
+En versiones anteriores a la 0.7.1, «Comprobar de nuevo» no renovaba esta caché: la nueva
+release podía tardar hasta seis horas en aparecer. Para forzarla en una instalación antigua
+basta con borrar el transient, por ejemplo con
+`wp transient delete formularios_pw_github_release --network`, y volver a comprobar.
 
 Se ignoran drafts, prereleases, etiquetas distintas de `vX.Y.Z`/`X.Y.Z`, releases sin el
 asset exacto `formularios_.zip` y enlaces que no pertenezcan a la ruta de releases de este
@@ -319,7 +328,8 @@ php tests/run.php
 ```
 
 Cubren el actualizador (ausencia de releases, versiones igual/inferior/superior, drafts,
-prereleases, errores remotos, URL de descarga no autorizada, caché y limpieza), los botones
+prereleases, errores remotos, URL de descarga no autorizada, caché, limpieza y comprobación
+forzada con «Comprobar de nuevo»), los botones
 de contacto y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
 clave por email y rechazo), ALTCHA (uso único, caducidad, firma y solución alteradas, clave
 desde constante u opción), las señales antispam, los límites de longitud y el aviso de
@@ -332,7 +342,8 @@ Si WordPress no muestra una actualización, comprobar:
 - que exista el asset `formularios_.zip`;
 - que el ZIP tenga una única carpeta raíz llamada `formularios_`;
 - que WordPress pueda realizar solicitudes HTTPS a `api.github.com` y `github.com`;
-- que hayan transcurrido seis horas o se haya limpiado el transient
+- que se haya pulsado **Comprobar de nuevo** (0.7.1 o posterior) o, en versiones
+  anteriores, que hayan transcurrido seis horas o se haya limpiado el transient
   `formularios_pw_github_release` antes de repetir la consulta.
 
 Una respuesta 404 significa normalmente que aún no existe una release pública. Los errores

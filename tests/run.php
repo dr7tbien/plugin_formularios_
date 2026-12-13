@@ -353,4 +353,37 @@ expect_true(strpos($test_mail['body'], 'Tu clave de verificación es: 4R5Y') !==
 
 require __DIR__ . '/contact-flow.php';
 
+// «Comprobar de nuevo» (update-core.php?force-check=1) debe ignorar la caché de la release.
+$test_denied_capabilities = array();
+reset_test_state(test_response(test_release('0.6.10')));
+$updater->filter_update(false, array('Version' => '0.6.10'), FORMULARIOS_PW_BASENAME, array());
+$test_response = test_response(test_release('0.7.0'));
+$cached_update = $updater->filter_update(false, array('Version' => '0.6.10'), FORMULARIOS_PW_BASENAME, array());
+expect_true($cached_update === false && $test_requests === 1, 'Sin forzar, la release guardada en caché se reutiliza.');
+
+$test_cache['update_plugins'] = (object) array('last_checked' => time());
+$_GET = array('force-check' => '1');
+$updater->handle_forced_check();
+$forced_update = $updater->filter_update(false, array('Version' => '0.6.10'), FORMULARIOS_PW_BASENAME, array());
+expect_true(is_array($forced_update) && $forced_update['new_version'] === '0.7.0' && $test_requests === 2, 'La comprobación forzada debe consultar GitHub y ofrecer la versión nueva.');
+expect_true(!isset($test_cache['update_plugins']), 'La comprobación forzada debe borrar update_plugins para que WordPress no la omita por el límite de un minuto.');
+
+reset_test_state(new WP_Error());
+$updater->get_release();
+$test_response = test_response(test_release('0.7.0'));
+$updater->handle_forced_check();
+expect_true($updater->get_release() !== null && $test_requests === 2, 'La comprobación forzada también debe saltarse la caché de fallos de GitHub.');
+
+reset_test_state(test_response(test_release('0.6.10')));
+$updater->get_release();
+$_GET = array();
+$updater->handle_forced_check();
+expect_true(get_site_transient('formularios_pw_github_release') !== false, 'Sin force-check la caché debe conservarse.');
+$_GET = array('force-check' => '1');
+$test_denied_capabilities = array('update_plugins');
+$updater->handle_forced_check();
+expect_true(get_site_transient('formularios_pw_github_release') !== false, 'Un usuario sin permiso update_plugins no debe vaciar la caché.');
+$_GET = array();
+$test_denied_capabilities = array();
+
 echo "OK: {$test_passed} comprobaciones del plugin\n";
