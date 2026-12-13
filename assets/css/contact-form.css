@@ -110,6 +110,27 @@
     display: block;
 }
 
+/* Caducada o con error: el aviso va en la propia casilla, sin el globo aparte de ALTCHA. */
+.codepty-contact__antispam .altcha-popover[data-variant="error"] {
+    display: none !important;
+}
+
+.codepty-contact__antispam.has-alert altcha-widget {
+    --altcha-border-color: #d63638;
+    --altcha-color-base: #fdf0f0;
+    --altcha-color-base-content: #b32d2e;
+}
+
+.codepty-contact__antispam.has-alert .altcha-main {
+    border-color: #d63638;
+    background-color: #fdf0f0;
+}
+
+.codepty-contact__antispam.has-alert .altcha-main label {
+    color: #b32d2e;
+    font-weight: 600;
+}
+
 .codepty-contact__verification {
     padding: 4px 2px;
 }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Formularios CodePTY
  * Description: Formulario de contacto con ALTCHA y envío directo por email; pide una clave solo ante la duda.
- * Version: 0.8.0
+ * Version: 0.8.1
  * Author: CodePTY
  * Text Domain: formularios-pw
  * Update URI: https://github.com/dr7tbien/plugin_formularios_
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('FORMULARIOS_PW_VERSION', '0.8.0');
+define('FORMULARIOS_PW_VERSION', '0.8.1');
 define('FORMULARIOS_PW_FILE', __FILE__);
 define('FORMULARIOS_PW_DIR', plugin_dir_path(__FILE__));
 define('FORMULARIOS_PW_URL', plugin_dir_url(__FILE__));

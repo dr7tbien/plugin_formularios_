@@ -2,6 +2,21 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.8.1
+
+- ALTCHA: si la verificación caduca o falla, el aviso ya no aparece aparte debajo de la
+  casilla. La propia casilla, desmarcada, dice en rojo «Verificación caducada. Vuelve a
+  pulsar la casilla» (o «La verificación ha fallado…») y la caja se marca con borde y fondo
+  rojo suave para distinguirla del botón «Enviar consulta». Al verificar vuelve a su aspecto
+  normal y muestra «Verificado». Textos mediante los diccionarios (strings) de ALTCHA y
+  estilos con clases, sin estilos en línea.
+- Corregido: el formulario no enviaba la respuesta de ALTCHA, porque leía el `<altcha-widget>`
+  (que tiene el mismo `name`) en vez de su campo oculto. Desde la 0.7.0 todas las consultas
+  pedían la clave por email y el envío esperaba 4 segundos. Ahora, con ALTCHA verificado y
+  sin señales sospechosas, la consulta se envía directamente.
+- Nuevo filtro `formularios_pw_altcha_lifetime` para la duración del reto (por defecto, 5
+  minutos).
+
 ## 0.8.0
 
 - Nueva pantalla **Ajustes > Formularios CodePTY** (y enlace **Ajustes** junto a

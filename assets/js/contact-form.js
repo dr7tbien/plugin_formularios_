@@ -57,6 +57,39 @@
             originUrl.value = panel ? panel.dataset.url : (document.querySelector('.panels-pty-root.has-panels') && window.PANELS_PTY_CONFIG ? window.PANELS_PTY_CONFIG.homeUrl : window.location.href);
         }
 
+        var antispam = form.querySelector('[data-antispam]');
+        var antispamWidget = antispam ? antispam.querySelector('altcha-widget') : null;
+        var antispamAlertLanguages = {expired: 'es-x-codepty-expired', error: 'es-x-codepty-error'};
+
+        /**
+         * showAntispamState - Marca la caja de ALTCHA si la verificación ha caducado o fallado.
+         *
+         * El aviso se muestra en la etiqueta de la propia casilla (textos de altcha-strings.js)
+         * y la caja se resalta con clases CSS. Al volver a verificar recupera su aspecto normal.
+         *
+         * @param {string} state Estado del widget: unverified, verifying, verified, expired o error.
+         * @return {void}
+         */
+        function showAntispamState(state) {
+            var alertLanguage = antispamAlertLanguages[state] || '';
+            antispam.classList.toggle('is-expired', state === 'expired');
+            antispam.classList.toggle('is-error', state === 'error');
+            antispam.classList.toggle('has-alert', alertLanguage !== '');
+
+            if (typeof antispamWidget.configure !== 'function') return;
+            try {
+                antispamWidget.configure({language: alertLanguage || 'es-es'});
+            } catch (error) {
+                // Si ALTCHA cambia su API se mantiene su aviso por defecto.
+            }
+        }
+
+        if (antispamWidget) {
+            antispamWidget.addEventListener('statechange', function (event) {
+                showAntispamState(event.detail && event.detail.state ? event.detail.state : '');
+            });
+        }
+
         /**
          * setBusy - Sincroniza el estado ocupado, el texto y la accesibilidad de un botón.
          *
@@ -120,8 +153,9 @@
             body.set('nonce', formulariosPWContact.nonce);
             body.set('submission_id', submissionId.value);
             ['name', 'phone', 'email', 'message', 'website', 'form_started', 'origin_url', 'codepty_contact_nonce', formulariosPWContact.antispamField].forEach(function (name) {
-                var field = form.querySelector('[name="' + name + '"]');
-                body.set(name, field ? field.value : '');
+                // Solo controles: <altcha-widget> lleva el mismo name que su campo oculto.
+                var field = form.querySelector('input[name="' + name + '"], textarea[name="' + name + '"]');
+                body.set(name, field && typeof field.value === 'string' ? field.value : '');
             });
             return body;
         }
@@ -231,7 +265,7 @@
             var started = Date.now();
             return new Promise(function (resolve) {
                 (function check() {
-                    var field = form.querySelector('[name="' + formulariosPWContact.antispamField + '"]');
+                    var field = form.querySelector('input[name="' + formulariosPWContact.antispamField + '"]');
                     if ((field && field.value) || Date.now() - started >= timeout) {
                         resolve();
                         return;

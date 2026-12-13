@@ -23,6 +23,7 @@ final class Formularios_PW_Altcha implements Formularios_PW_Antispam_Provider
     private const MAX_PAYLOAD_LENGTH = 4096;
     private const SCRIPT_HANDLE = 'formularios-pw-altcha';
     private const I18N_HANDLE = 'formularios-pw-altcha-es';
+    private const STRINGS_HANDLE = 'formularios-pw-altcha-strings';
 
     /**
      * id - Devuelve el identificador del proveedor.
@@ -54,7 +55,8 @@ final class Formularios_PW_Altcha implements Formularios_PW_Antispam_Provider
     public function register_assets(): array
     {
         wp_register_script(self::I18N_HANDLE, FORMULARIOS_PW_URL . 'assets/vendor/altcha/altcha-es-es.js', array(), self::WIDGET_VERSION, true);
-        wp_register_script(self::SCRIPT_HANDLE, FORMULARIOS_PW_URL . 'assets/vendor/altcha/altcha.min.js', array(self::I18N_HANDLE), self::WIDGET_VERSION, true);
+        wp_register_script(self::STRINGS_HANDLE, FORMULARIOS_PW_URL . 'assets/js/altcha-strings.js', array(self::I18N_HANDLE), (string) filemtime(FORMULARIOS_PW_DIR . 'assets/js/altcha-strings.js'), true);
+        wp_register_script(self::SCRIPT_HANDLE, FORMULARIOS_PW_URL . 'assets/vendor/altcha/altcha.min.js', array(self::STRINGS_HANDLE), self::WIDGET_VERSION, true);
 
         return array(self::SCRIPT_HANDLE);
     }
@@ -68,7 +70,8 @@ final class Formularios_PW_Altcha implements Formularios_PW_Antispam_Provider
      */
     public function filter_script_tag(string $tag, string $handle): string
     {
-        if (!in_array($handle, array(self::SCRIPT_HANDLE, self::I18N_HANDLE), true)) {
+        // Los tres deben ser módulos para ejecutarse en orden: textos, textos propios y widget.
+        if (!in_array($handle, array(self::SCRIPT_HANDLE, self::I18N_HANDLE, self::STRINGS_HANDLE), true)) {
             return $tag;
         }
 
@@ -131,7 +134,7 @@ final class Formularios_PW_Altcha implements Formularios_PW_Antispam_Provider
             array(
                 'algorithm' => self::ALGORITHM,
                 'cost' => $this->cost(),
-                'expiresAt' => $now + self::CHALLENGE_LIFETIME,
+                'expiresAt' => $now + $this->lifetime(),
                 'keyLength' => self::KEY_LENGTH,
                 'keyPrefix' => self::KEY_PREFIX,
                 'nonce' => bin2hex(random_bytes(16)),
@@ -258,6 +261,18 @@ final class Formularios_PW_Altcha implements Formularios_PW_Antispam_Provider
         $json = (string) json_encode($parameters, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         return hash_hmac('sha256', $json, self::hmac_key());
+    }
+
+    /**
+     * lifetime - Devuelve los segundos de validez del reto (filtro `formularios_pw_altcha_lifetime`).
+     *
+     * @return int Segundos entre 10 y 1800; 300 por defecto.
+     */
+    private function lifetime(): int
+    {
+        $lifetime = (int) apply_filters('formularios_pw_altcha_lifetime', self::CHALLENGE_LIFETIME);
+
+        return max(10, min(30 * MINUTE_IN_SECONDS, $lifetime));
     }
 
     /**

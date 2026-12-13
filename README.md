@@ -60,6 +60,12 @@ Las direcciones de email escritas dentro del mensaje no cuentan como enlaces.
 - El widget se resuelve solo mientras el visitante escribe (`auto="onload"`), sin logo ni
   pie, en español. ALTCHA necesita HTTPS: sin contexto seguro el widget falla y el servidor
   pide la clave por email.
+- Si la verificación caduca o falla, el aviso aparece en la propia casilla, en rojo y con la
+  casilla desmarcada: «Verificación caducada. Vuelve a pulsar la casilla» o «La verificación
+  ha fallado. Vuelve a pulsar la casilla». La caja se marca con borde y fondo rojo suave
+  (clases `has-alert`, `is-expired` e `is-error`) y vuelve a su aspecto normal al
+  verificar. Los textos son diccionarios propios de ALTCHA registrados en
+  `assets/js/altcha-strings.js`.
 
 La clave de firma se define en `wp-config.php` (mínimo 32 caracteres):
 
@@ -79,6 +85,7 @@ Si no existe, el plugin genera una con `random_bytes()` y la guarda en la opció
 | `formularios_pw_direct_min_fill_seconds` | Segundos mínimos para el envío directo (8 por defecto). |
 | `formularios_pw_requires_email_code` | Decisión final: recibe `bool`, motivos y contexto. |
 | `formularios_pw_altcha_cost` | Iteraciones PBKDF2 del reto (5000 por defecto). |
+| `formularios_pw_altcha_lifetime` | Segundos de validez del reto (300 por defecto, entre 10 y 1800). Útil para probar la caducidad. |
 | `formularios_pw_antispam_provider` | Sustituir o desactivar el proveedor antispam. |
 | `formularios_pw_contact_email` | Cambiar el email que recibe las consultas (parte del de Ajustes). |
 
