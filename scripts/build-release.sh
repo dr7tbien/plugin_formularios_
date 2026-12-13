@@ -26,12 +26,13 @@ done
 stage_dir="$(mktemp -d)"
 trap 'rm -rf "$stage_dir"' EXIT
 package_dir="$stage_dir/formularios_"
-mkdir -p "$package_dir/includes" "$package_dir/assets/css" "$package_dir/assets/js"
+mkdir -p "$package_dir/includes" "$package_dir/assets/css" "$package_dir/assets/js" "$package_dir/assets/vendor/altcha"
 
 cp "$plugin_dir/formularios_.php" "$plugin_dir/README.md" "$plugin_dir/CHANGELOG.md" "$plugin_dir/uninstall.php" "$package_dir/"
 cp "$plugin_dir"/includes/*.php "$package_dir/includes/"
 cp "$plugin_dir"/assets/css/*.css "$package_dir/assets/css/"
 cp "$plugin_dir"/assets/js/*.js "$package_dir/assets/js/"
+cp "$plugin_dir"/assets/vendor/altcha/*.js "$plugin_dir"/assets/vendor/altcha/LICENSE.txt "$package_dir/assets/vendor/altcha/"
 
 header_version="$(php -r '$source = file_get_contents($argv[1]); preg_match("/^ \\* Version: ([0-9]+\\.[0-9]+\\.[0-9]+)$/m", $source, $match); echo $match[1] ?? "";' "$package_dir/formularios_.php")"
 constant_version="$(php -r '$source = file_get_contents($argv[1]); preg_match("/define\\(\x27FORMULARIOS_PW_VERSION\x27, \x27([0-9]+\\.[0-9]+\\.[0-9]+)\x27\\)/", $source, $match); echo $match[1] ?? "";' "$package_dir/formularios_.php")"
@@ -41,7 +42,7 @@ if [[ -z "$header_version" || "$header_version" != "$constant_version" ]]; then
     exit 1
 fi
 
-forbidden_file="$(find "$package_dir" -type f \( -name 'wp-config.php' -o -name '.env' -o -name '*.key' -o -name '*.pem' -o -name '*.log' -o -name '*.sql' -o -name '*.bak' -o -name '*.backup' -o -name '*~' \) -print -quit)"
+forbidden_file="$(find "$package_dir" -type f \( -name 'wp-config.php' -o -name 'CLAUDE.md' -o -name '.env' -o -name '*.key' -o -name '*.pem' -o -name '*.log' -o -name '*.sql' -o -name '*.bak' -o -name '*.backup' -o -name '*~' \) -print -quit)"
 if [[ -n "$forbidden_file" ]]; then
     echo "ERROR: archivo privado o local detectado: $forbidden_file" >&2
     exit 1
@@ -61,6 +62,16 @@ rm -f "$output_path"
 
 if ! unzip -Z1 "$output_path" | grep -q '^formularios_/formularios_\.php$'; then
     echo "ERROR: falta formularios_/formularios_.php en el ZIP" >&2
+    exit 1
+fi
+
+if ! unzip -Z1 "$output_path" | grep -q '^formularios_/assets/vendor/altcha/altcha\.min\.js$'; then
+    echo "ERROR: falta el widget de ALTCHA en el ZIP" >&2
+    exit 1
+fi
+
+if unzip -Z1 "$output_path" | grep -q '/CLAUDE\.md$'; then
+    echo "ERROR: CLAUDE.md no debe incluirse en el ZIP" >&2
     exit 1
 fi
 

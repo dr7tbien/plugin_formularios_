@@ -93,6 +93,23 @@
     line-height: 1.5;
 }
 
+/* Widget antispam: compacto y discreto; se resuelve solo mientras el visitante escribe. */
+.codepty-contact__antispam {
+    margin: 0 0 14px;
+    font-size: 13px;
+}
+
+.codepty-contact__antispam altcha-widget {
+    --altcha-max-width: 220px;
+    --altcha-padding: 6px 10px;
+    --altcha-checkbox-size: 18px;
+    --altcha-border-radius: 8px;
+    --altcha-border-color: #d9dee6;
+    --altcha-color-base-content: #5a6678;
+    --altcha-shadow: none;
+    display: block;
+}
+
 .codepty-contact__verification {
     padding: 4px 2px;
 }

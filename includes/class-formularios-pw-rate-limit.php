@@ -28,6 +28,32 @@ final class Formularios_PW_Rate_Limit
     }
 
     /**
+     * count - Devuelve cuántas veces se registró una clave en su ventana vigente.
+     *
+     * @param string $key Clave lógica del contador.
+     * @return int Número de registros vigentes.
+     */
+    public static function count(string $key): int
+    {
+        return (int) get_transient('fpw_rl_' . md5($key));
+    }
+
+    /**
+     * hit - Registra un intento sin bloquear y devuelve el total acumulado.
+     *
+     * @param string $key Clave lógica del contador.
+     * @param int    $window_seconds Duración de la ventana temporal.
+     * @return int Número de registros tras sumar el actual.
+     */
+    public static function hit(string $key, int $window_seconds): int
+    {
+        $count = self::count($key) + 1;
+        set_transient('fpw_rl_' . md5($key), $count, $window_seconds);
+
+        return $count;
+    }
+
+    /**
      * fingerprint_from_request - Construye huella de cliente a partir de IP y token hash.
      */
     public static function fingerprint_from_request(string $token_hash): string

@@ -14,6 +14,7 @@ final class Formularios_PW_Contact_Form
 {
     private const SHORTCODE = 'codepty_formulario_contacto';
     private const ACTION = 'formularios_pw_submit_contact';
+    private const START_ACTION = 'formularios_pw_start_contact';
     private const SEND_CODE_ACTION = 'formularios_pw_send_contact_code';
     private const VERIFY_CODE_ACTION = 'formularios_pw_verify_contact_code';
     private const INVALIDATE_CODE_ACTION = 'formularios_pw_invalidate_contact_code';
@@ -23,7 +24,8 @@ final class Formularios_PW_Contact_Form
     private const MAX_CODE_ATTEMPTS = 5;
     private const CODE_ALPHABET = '234679ACDEFGHJKMNPQRTUVWXYZ';
     private const IDENTIFIER_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    private const MIN_FILL_SECONDS = 3;
+    private const MAX_NAME_LENGTH = 190;
+    private const MAX_MESSAGE_LENGTH = 4000;
     private const MAX_FORM_AGE_SECONDS = 2 * DAY_IN_SECONDS;
     private static $instance = 0;
     private static $late_styles_printed = false;
@@ -36,6 +38,8 @@ final class Formularios_PW_Contact_Form
     public function register(): void
     {
         add_shortcode(self::SHORTCODE, array($this, 'render'));
+        add_action('wp_ajax_' . self::START_ACTION, array($this, 'handle_start'));
+        add_action('wp_ajax_nopriv_' . self::START_ACTION, array($this, 'handle_start'));
         add_action('wp_ajax_' . self::ACTION, array($this, 'handle_submit'));
         add_action('wp_ajax_nopriv_' . self::ACTION, array($this, 'handle_submit'));
         add_action('wp_ajax_' . self::SEND_CODE_ACTION, array($this, 'handle_send_code'));
@@ -46,6 +50,7 @@ final class Formularios_PW_Contact_Form
         add_action('wp_ajax_nopriv_' . self::INVALIDATE_CODE_ACTION, array($this, 'handle_invalidate_code'));
         add_action('wp_enqueue_scripts', array($this, 'register_assets'));
         add_action('admin_notices', array($this, 'render_configuration_notice'));
+        add_action('admin_notices', array($this, 'render_mail_transport_notice'));
     }
 
     /**
@@ -58,17 +63,20 @@ final class Formularios_PW_Contact_Form
      */
     public function register_assets(): void
     {
-        wp_register_style('formularios-pw-contact', FORMULARIOS_PW_URL . 'assets/css/contact-form.css', array(), FORMULARIOS_PW_VERSION);
-        wp_register_script('formularios-pw-contact', FORMULARIOS_PW_URL . 'assets/js/contact-form.js', array(), (string) filemtime(FORMULARIOS_PW_DIR . 'assets/js/contact-form.js'), true);
+        wp_register_style('formularios-pw-contact', FORMULARIOS_PW_URL . 'assets/css/contact-form.css', array(), (string) filemtime(FORMULARIOS_PW_DIR . 'assets/css/contact-form.css'));
+        $antispam_handles = Formularios_PW_Antispam::register_assets();
+        wp_register_script('formularios-pw-contact', FORMULARIOS_PW_URL . 'assets/js/contact-form.js', $antispam_handles, (string) filemtime(FORMULARIOS_PW_DIR . 'assets/js/contact-form.js'), true);
         wp_localize_script(
             'formularios-pw-contact',
             'formulariosPWContact',
             array(
                 'ajaxUrl' => admin_url('admin-ajax.php'),
                 'nonce' => wp_create_nonce(self::VERIFICATION_NONCE_ACTION),
+                'startAction' => self::START_ACTION,
                 'sendCodeAction' => self::SEND_CODE_ACTION,
                 'verifyCodeAction' => self::VERIFY_CODE_ACTION,
                 'invalidateCodeAction' => self::INVALIDATE_CODE_ACTION,
+                'antispamField' => Formularios_PW_Antispam::RESPONSE_FIELD,
             )
         );
 
@@ -124,7 +132,7 @@ final class Formularios_PW_Contact_Form
 
                     <div class="codepty-contact__field codepty-contact__field--message">
                         <label class="codepty-contact__sr-only" for="<?php echo esc_attr($id); ?>-message">Mensaje</label>
-                        <textarea id="<?php echo esc_attr($id); ?>-message" name="message" rows="7" maxlength="4000" placeholder="Mensaje" required><?php echo esc_textarea((string) ($values['message'] ?? '')); ?></textarea>
+                        <textarea id="<?php echo esc_attr($id); ?>-message" name="message" rows="7" maxlength="<?php echo esc_attr((string) self::MAX_MESSAGE_LENGTH); ?>" placeholder="Mensaje" required><?php echo esc_textarea((string) ($values['message'] ?? '')); ?></textarea>
                     </div>
 
                     <p class="codepty-contact__privacy">
@@ -133,6 +141,8 @@ final class Formularios_PW_Contact_Form
                             <a href="<?php echo esc_url($privacy_url); ?>">Consulta nuestra política de privacidad</a>.
                         <?php endif; ?>
                     </p>
+
+                    <?php echo Formularios_PW_Antispam::render_field(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 
                     <button class="codepty-contact__submit codepty-contact__start" type="button">
                         <svg class="codepty-contact__start-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>
@@ -194,6 +204,70 @@ final class Formularios_PW_Contact_Form
     }
 
     /**
+     * handle_start - Recibe la consulta y la envía directamente o pide la clave por email.
+     *
+     * Rechaza solo por honeypot (con respuesta indistinguible de un éxito) o por límites.
+     * Si el antispam se supera y no hay señales sospechosas, entrega la consulta al momento;
+     * en caso de duda envía una clave al visitante y responde con `mode: code`.
+     *
+     * @return void Finaliza con una respuesta JSON de WordPress.
+     */
+    public function handle_start(): void
+    {
+        $this->guard_verification_ajax();
+
+        if (!$this->configured_recipient()) {
+            wp_send_json_error(array('message' => 'El formulario no está disponible temporalmente. Inténtalo de nuevo más tarde.'), 503);
+        }
+
+        $submission_id = $this->posted_submission_id();
+        $fingerprint = Formularios_PW_Rate_Limit::fingerprint_from_request('general-contact');
+        if (!Formularios_PW_Rate_Limit::allow('contact-attempt|' . $fingerprint, 20, 10 * MINUTE_IN_SECONDS)) {
+            $this->submit_failure(array('Se han realizado demasiados intentos. Espera unos minutos antes de volver a intentarlo.'), 429);
+        }
+
+        if (trim((string) wp_unslash($_POST['website'] ?? '')) !== '') {
+            // Respuesta indistinguible de un envío real para no enseñar al bot a evitar la trampa.
+            $this->submit_success(array('mode' => 'sent'));
+        }
+
+        $values = $this->posted_values();
+        $errors = $this->validate($values);
+        if ($errors) {
+            $this->submit_failure($errors);
+        }
+
+        $fill_seconds = $this->form_age(sanitize_text_field((string) wp_unslash($_POST['form_started'] ?? '')));
+        if (null === $fill_seconds) {
+            $this->submit_failure(array('No se pudo validar el formulario. Actualiza la página e inténtalo nuevamente.'));
+        }
+
+        $email_fingerprint = $this->email_fingerprint($values['email']);
+        $recent_ip_key = 'contact-recent-ip|' . $fingerprint;
+        $recent_email_key = 'contact-recent-email|' . $email_fingerprint;
+        $assessment = Formularios_PW_Antispam::assess(
+            array(
+                'antispam' => Formularios_PW_Antispam::verify_request(),
+                'fill_seconds' => $fill_seconds,
+                'name' => $values['name'],
+                'message' => $values['message'],
+                'recent_ip' => Formularios_PW_Rate_Limit::count($recent_ip_key),
+                'recent_email' => Formularios_PW_Rate_Limit::count($recent_email_key),
+            )
+        );
+        Formularios_PW_Rate_Limit::hit($recent_ip_key, Formularios_PW_Antispam::RECENT_WINDOW);
+        Formularios_PW_Rate_Limit::hit($recent_email_key, Formularios_PW_Antispam::RECENT_WINDOW);
+
+        if (Formularios_PW_Antispam::DECISION_DIRECT === $assessment['decision']) {
+            $this->deliver_contact($values, $fingerprint);
+            $this->submit_success(array('mode' => 'sent'));
+        }
+
+        $message = $this->issue_code($submission_id, $values);
+        $this->submit_success(array('mode' => 'code', 'message' => $message));
+    }
+
+    /**
      * handle_submit - Valida y entrega por email una consulta autorizada sin almacenarla.
      *
      * Requiere nonce, formulario firmado, límites de frecuencia y autorización ligada
@@ -220,7 +294,7 @@ final class Formularios_PW_Contact_Form
         }
 
         $started_token = sanitize_text_field((string) wp_unslash($_POST['form_started'] ?? ''));
-        if (!$this->is_valid_form_started_token($started_token)) {
+        if (null === $this->form_age($started_token)) {
             $this->submit_failure(array('No se pudo validar el envío. Actualiza la página e inténtalo nuevamente.'));
         }
 
@@ -229,16 +303,7 @@ final class Formularios_PW_Contact_Form
             $this->submit_failure(array('El identificador del envío no es válido.'));
         }
 
-        if (!Formularios_PW_Rate_Limit::allow('contact|' . $fingerprint, 5, HOUR_IN_SECONDS)) {
-            $this->submit_failure(array('Has realizado demasiados intentos. Espera una hora antes de volver a enviar.'), 429);
-        }
-
-        $values = array(
-            'name' => sanitize_text_field((string) wp_unslash($_POST['name'] ?? '')),
-            'phone' => sanitize_text_field((string) wp_unslash($_POST['phone'] ?? '')),
-            'email' => sanitize_email((string) wp_unslash($_POST['email'] ?? '')),
-            'message' => sanitize_textarea_field((string) wp_unslash($_POST['message'] ?? '')),
-        );
+        $values = $this->posted_values();
         $errors = $this->validate($values);
         if ($errors) {
             $this->submit_failure($errors);
@@ -248,8 +313,28 @@ final class Formularios_PW_Contact_Form
             $this->submit_failure(array('Debes verificar tu email antes de enviar la consulta.'), 403);
         }
 
-        $email_fingerprint = hash_hmac('sha256', strtolower($values['email']), wp_salt('nonce'));
-        if (!Formularios_PW_Rate_Limit::allow('contact-email|' . $email_fingerprint, 3, HOUR_IN_SECONDS)) {
+        $this->deliver_contact($values, $fingerprint);
+        delete_transient($this->verified_transient_key($submission_id));
+        $this->submit_success();
+    }
+
+    /**
+     * deliver_contact - Aplica los límites de envío y entrega la consulta al destinatario.
+     *
+     * Termina la petición con error 429 o 500 si no puede entregarse; si vuelve, el
+     * correo se envió correctamente.
+     *
+     * @param array  $values Nombre, teléfono, email y mensaje ya validados.
+     * @param string $fingerprint Huella de la IP para el límite general de envíos.
+     * @return void
+     */
+    private function deliver_contact(array $values, string $fingerprint): void
+    {
+        if (!Formularios_PW_Rate_Limit::allow('contact|' . $fingerprint, 5, HOUR_IN_SECONDS)) {
+            $this->submit_failure(array('Has realizado demasiados intentos. Espera una hora antes de volver a enviar.'), 429);
+        }
+
+        if (!Formularios_PW_Rate_Limit::allow('contact-email|' . $this->email_fingerprint($values['email']), 3, HOUR_IN_SECONDS)) {
             $this->submit_failure(array('Este email ha realizado demasiados envíos. Espera una hora antes de volver a intentarlo.'), 429);
         }
 
@@ -259,11 +344,10 @@ final class Formularios_PW_Contact_Form
         $origin = $this->resolve_origin($posted_origin);
 
         try {
-            $message_identifier = $this->generate_message_identifier();
             $payload = array_merge(
                 $values,
                 array(
-                    'message_identifier' => $message_identifier,
+                    'message_identifier' => $this->generate_message_identifier(),
                     'subject_name' => $this->sanitize_subject_name($values['name']),
                     'origin_url' => $origin['url'],
                     'origin_title' => $origin['title'],
@@ -279,16 +363,13 @@ final class Formularios_PW_Contact_Form
         if (!$sent) {
             $this->submit_failure(array('No pudimos enviar tu consulta. Inténtalo nuevamente más tarde.'), 500);
         }
-
-        delete_transient($this->verified_transient_key($submission_id));
-        $this->submit_success();
     }
 
     /**
      * handle_send_code - Genera y envía al visitante una clave temporal de cuatro caracteres.
      *
-     * Valida todos los campos del recorrido email, aplica honeypot, tiempo mínimo, cooldown y
-     * límites por IP/email. Una clave nueva invalida la autorización previa del envío.
+     * Se usa para reenviar la clave. Valida los campos, aplica honeypot, firma del formulario,
+     * cooldown y límites por IP/email. Una clave nueva invalida la autorización previa.
      *
      * @return void Finaliza con una respuesta JSON de WordPress.
      */
@@ -312,10 +393,25 @@ final class Formularios_PW_Contact_Form
         }
 
         $started_token = sanitize_text_field((string) wp_unslash($_POST['form_started'] ?? ''));
-        if (!$this->is_valid_form_started_token($started_token)) {
+        if (null === $this->form_age($started_token)) {
             wp_send_json_error(array('message' => 'No se pudo validar el formulario. Actualiza la página e inténtalo nuevamente.'), 400);
         }
 
+        wp_send_json_success(array('message' => $this->issue_code($submission_id, $values)));
+    }
+
+    /**
+     * issue_code - Crea la clave temporal, la guarda como hash y la envía al visitante.
+     *
+     * Termina la petición con error si hay cooldown, se superan los límites o falla el
+     * envío; si vuelve, la clave se envió.
+     *
+     * @param string $submission_id UUID válido del formulario.
+     * @param array  $values Datos validados de la consulta.
+     * @return string Mensaje para el visitante.
+     */
+    private function issue_code(string $submission_id, array $values): string
+    {
         $cooldown_key = 'fpw_contact_code_cooldown_' . md5($submission_id);
         if (get_transient($cooldown_key)) {
             wp_send_json_error(array('message' => 'Espera un minuto antes de solicitar otra clave.'), 429);
@@ -344,7 +440,8 @@ final class Formularios_PW_Contact_Form
         }
 
         set_transient($cooldown_key, 1, MINUTE_IN_SECONDS);
-        wp_send_json_success(array('message' => 'Hemos enviado una clave de 4 caracteres a tu correo. Revisa también la carpeta de spam.'));
+
+        return 'Hemos enviado una clave de 4 caracteres a tu correo. Revisa también la carpeta de spam.';
     }
 
     /**
@@ -429,6 +526,8 @@ final class Formularios_PW_Contact_Form
         $errors = array();
         if ($values['name'] === '') {
             $errors[] = 'El nombre es obligatorio.';
+        } elseif ($this->text_length($values['name']) > self::MAX_NAME_LENGTH) {
+            $errors[] = 'El nombre no puede superar los 190 caracteres.';
         }
         if ($values['phone'] === '' || !preg_match('/^[0-9+() .-]{7,30}$/', $values['phone'])) {
             $errors[] = 'Introduce un teléfono válido.';
@@ -438,11 +537,28 @@ final class Formularios_PW_Contact_Form
         }
         if ($values['message'] === '') {
             $errors[] = 'El mensaje es obligatorio.';
-        } elseif (strlen($values['message']) > 4000) {
-            $errors[] = 'El mensaje no puede superar los 4000 caracteres.';
+        } elseif ($this->text_length($values['message']) > self::MAX_MESSAGE_LENGTH) {
+            $errors[] = 'El mensaje no puede superar los 4.000 caracteres.';
         }
 
         return $errors;
+    }
+
+    /**
+     * text_length - Cuenta caracteres Unicode, no bytes.
+     *
+     * @param string $text Texto en UTF-8.
+     * @return int Número de caracteres.
+     */
+    private function text_length(string $text): int
+    {
+        if (function_exists('mb_strlen')) {
+            return (int) mb_strlen($text, 'UTF-8');
+        }
+
+        $count = preg_match_all('/./us', $text);
+
+        return false === $count ? strlen($text) : (int) $count;
     }
 
     /**
@@ -542,7 +658,7 @@ final class Formularios_PW_Contact_Form
             return false;
         }
 
-        $subject = '[CodePTY] ' . $safe_code . ' es tu clave para enviar la consulta';
+        $subject = '[' . $this->site_name() . '] ' . $safe_code . ' es tu clave para enviar la consulta';
         $body = "Tu clave de verificación es: {$code}\n\nCaduca en 10 minutos y solo puede utilizarse una vez.\nSi no solicitaste esta clave, puedes ignorar este mensaje.";
 
         return wp_mail($email, $subject, $body);
@@ -611,26 +727,29 @@ final class Formularios_PW_Contact_Form
     }
 
     /**
-     * is_valid_form_started_token - Comprueba firma y antigüedad razonable del formulario.
+     * form_age - Comprueba la firma del formulario y devuelve los segundos transcurridos.
+     *
+     * La rapidez ya no se rechaza aquí: se evalúa como señal en `Formularios_PW_Antispam`.
      *
      * @param string $token Marca temporal firmada recibida desde el formulario.
-     * @return bool Indica si el formulario no es instantáneo ni excesivamente antiguo.
+     * @return int|null Segundos desde el renderizado o `null` si la firma no es válida,
+     *                  la marca es futura o el formulario es excesivamente antiguo.
      */
-    private function is_valid_form_started_token(string $token): bool
+    private function form_age(string $token): ?int
     {
         if (!preg_match('/^(\d{10})\.([a-f0-9]{64})$/', $token, $matches)) {
-            return false;
+            return null;
         }
 
         $started_at = (int) $matches[1];
-        $age = time() - $started_at;
-        if ($age < self::MIN_FILL_SECONDS || $age > self::MAX_FORM_AGE_SECONDS) {
-            return false;
+        $expected = hash_hmac('sha256', self::ACTION . '|' . $started_at, wp_salt('nonce'));
+        if (!hash_equals($expected, $matches[2])) {
+            return null;
         }
 
-        $expected = hash_hmac('sha256', self::ACTION . '|' . $started_at, wp_salt('nonce'));
+        $age = time() - $started_at;
 
-        return hash_equals($expected, $matches[2]);
+        return $age < 0 || $age > self::MAX_FORM_AGE_SECONDS ? null : $age;
     }
 
     /**
@@ -721,7 +840,7 @@ final class Formularios_PW_Contact_Form
             return false;
         }
 
-        $subject = '[' . $payload['message_identifier'] . '] Nueva consulta general en CodePTY de ' . $payload['subject_name'];
+        $subject = '[' . $payload['message_identifier'] . '] Nueva consulta general en ' . $this->site_name() . ' de ' . $payload['subject_name'];
         $origin_title = $payload['origin_title'] !== '' ? $payload['origin_title'] : 'No identificado';
         $origin_url = $payload['origin_url'] !== '' ? $payload['origin_url'] : 'No identificado';
         $body = "Nombre: {$payload['name']}\n"
@@ -763,22 +882,55 @@ final class Formularios_PW_Contact_Form
      */
     private function sanitize_subject_name(string $name): string
     {
-        $name = preg_replace('/[\x00-\x1F\x7F]/u', ' ', $name);
-        if (!is_string($name)) {
-            return 'Cliente';
-        }
-
-        $name = sanitize_text_field($name);
-        $name = preg_replace('/\s+/u', ' ', $name);
-        $name = is_string($name) ? trim($name) : '';
-
-        if (function_exists('mb_substr')) {
-            $name = mb_substr($name, 0, 80, 'UTF-8');
-        } elseif (preg_match_all('/./us', $name, $characters)) {
-            $name = implode('', array_slice($characters[0], 0, 80));
-        }
+        $name = $this->sanitize_header_text($name);
 
         return '' !== $name ? $name : 'Cliente';
+    }
+
+    /**
+     * site_name - Devuelve el nombre de la web preparado para el asunto del correo.
+     *
+     * Usa el título del sitio de WordPress; si está vacío, el host de la portada.
+     *
+     * @return string Nombre de una sola línea, sin controles y de hasta 80 caracteres.
+     */
+    private function site_name(): string
+    {
+        $name = $this->sanitize_header_text(wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES));
+        if ('' !== $name) {
+            return $name;
+        }
+
+        $host = wp_parse_url(home_url('/'), PHP_URL_HOST);
+        $host = is_string($host) ? $this->sanitize_header_text($host) : '';
+
+        return '' !== $host ? $host : 'Web';
+    }
+
+    /**
+     * sanitize_header_text - Reduce un texto a una línea segura para una cabecera de correo.
+     *
+     * @param string $text Texto de origen.
+     * @return string Texto sin controles, con espacios simples y limitado a 80 caracteres.
+     */
+    private function sanitize_header_text(string $text): string
+    {
+        $text = preg_replace('/[\x00-\x1F\x7F]/u', ' ', $text);
+        if (!is_string($text)) {
+            return '';
+        }
+
+        $text = sanitize_text_field($text);
+        $text = preg_replace('/\s+/u', ' ', $text);
+        $text = is_string($text) ? trim($text) : '';
+
+        if (function_exists('mb_substr')) {
+            $text = mb_substr($text, 0, 80, 'UTF-8');
+        } elseif (preg_match_all('/./us', $text, $characters)) {
+            $text = implode('', array_slice($characters[0], 0, 80));
+        }
+
+        return $text;
     }
 
     /**
@@ -806,5 +958,44 @@ final class Formularios_PW_Contact_Form
         echo '<div class="notice notice-error"><p>'
             . esc_html__('Formularios CodePTY: define un email válido en CODEPTY_CONTACT_EMAIL para habilitar el formulario de contacto.', 'formularios-pw')
             . '</p></div>';
+    }
+
+    /**
+     * mail_transport_issue - Describe el problema de DR Sendmail, si lo hay.
+     *
+     * @return string Aviso para administradores o cadena vacía si el SMTP está listo.
+     */
+    public static function mail_transport_issue(): string
+    {
+        if (!class_exists('DR_Sendmail_Config')) {
+            return 'Formularios CodePTY: DR Sendmail no está activo. Actívalo para que las consultas se envíen por SMTP.';
+        }
+
+        try {
+            $ready = (new DR_Sendmail_Config())->is_ready();
+        } catch (Throwable $e) {
+            $ready = false;
+        }
+
+        return $ready ? '' : 'Formularios CodePTY: DR Sendmail está activo, pero no tiene el SMTP configurado. Revisa sus constantes en wp-config.php.';
+    }
+
+    /**
+     * render_mail_transport_notice - Avisa en el panel si DR Sendmail no está listo.
+     *
+     * @return void
+     */
+    public function render_mail_transport_notice(): void
+    {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+
+        $issue = self::mail_transport_issue();
+        if ('' === $issue) {
+            return;
+        }
+
+        echo '<div class="notice notice-warning"><p>' . esc_html($issue) . '</p></div>';
     }
 }

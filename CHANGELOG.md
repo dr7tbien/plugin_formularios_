@@ -2,6 +2,24 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.7.0
+
+- ALTCHA como protección principal, integrado en el plugin y sin CDN: el reto se genera y
+  verifica en PHP, caduca a los 5 minutos y solo sirve una vez. Widget discreto y en español.
+- Clave de firma en `CODEPTY_ALTCHA_HMAC_KEY`; si no existe, se genera y se guarda en la
+  opción `formularios_pw_altcha_key`.
+- Envío directo cuando ALTCHA se resuelve y no hay señales sospechosas. La clave por email
+  solo se pide si ALTCHA no carga o falla, el envío es demasiado rápido, el mensaje tiene
+  enlaces, otro alfabeto o palabras de spam (filtro `formularios_pw_spam_words`), o hay
+  varios intentos recientes desde la misma IP o el mismo email.
+- Rechazo solo por honeypot o por límites superados.
+- Antispam organizado en proveedores (`Formularios_PW_Antispam_Provider`) para añadir
+  Cloudflare Turnstile en el futuro con sus claves en `wp-config.php`.
+- Aviso en el panel si DR Sendmail no está activo o no tiene el SMTP configurado.
+- Corregido: los asuntos usan el nombre de la web en vez de «CodePTY»; el mensaje se limita
+  a 4.000 caracteres (no bytes) y el servidor valida los 190 caracteres del nombre.
+- Pruebas de los tres caminos (envío directo, clave por email y rechazo) y de ALTCHA.
+
 ## 0.6.10
 
 - Inicializados los formularios cargados por Panels PTY sin duplicar eventos.

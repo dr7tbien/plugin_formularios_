@@ -12,6 +12,9 @@ $test_response = null;
 $test_requests = 0;
 $test_passed = 0;
 $test_mail = array();
+$test_mails = array();
+$test_filters = array();
+$test_options = array();
 
 class WP_Error
 {
@@ -88,16 +91,20 @@ function is_email($value)
     return filter_var((string) $value, FILTER_VALIDATE_EMAIL) !== false;
 }
 
-function apply_filters($tag, $value)
+function apply_filters($tag, $value, ...$args)
 {
-    unset($tag);
+    global $test_filters;
+    if (isset($test_filters[$tag])) {
+        return $test_filters[$tag]($value, ...$args);
+    }
     return $value;
 }
 
 function wp_mail($recipient, $subject, $body, $headers = array())
 {
-    global $test_mail;
+    global $test_mail, $test_mails;
     $test_mail = compact('recipient', 'subject', 'body', 'headers');
+    $test_mails[] = $test_mail;
     return true;
 }
 
@@ -287,6 +294,11 @@ expect_true(is_string($contact_css) && preg_match('/\.codepty-contact\.is-smartp
 expect_true(is_string($contact_js) && strpos($contact_js, "contact.classList.add('is-smartphone')") !== false, 'JavaScript debe habilitar las alternativas tras detectar un smartphone.');
 
 define('CODEPTY_CONTACT_EMAIL', 'contacto@example.com');
+require __DIR__ . '/wp-stubs-contact.php';
+require dirname(__DIR__) . '/includes/class-formularios-pw-rate-limit.php';
+require dirname(__DIR__) . '/includes/interface-formularios-pw-antispam-provider.php';
+require dirname(__DIR__) . '/includes/class-formularios-pw-altcha.php';
+require dirname(__DIR__) . '/includes/class-formularios-pw-antispam.php';
 require dirname(__DIR__) . '/includes/class-formularios-pw-contact-form.php';
 $contact_form = new Formularios_PW_Contact_Form();
 $identifier_method = new ReflectionMethod(Formularios_PW_Contact_Form::class, 'generate_message_identifier');
@@ -329,14 +341,16 @@ $sent = $send_method->invoke(
     )
 );
 expect_true($sent === true, 'El correo final debe conservar su funcionamiento.');
-expect_true($test_mail['subject'] === '[' . $message_identifier . '] Nueva consulta general en CodePTY de Emilio Álvarez', 'El asunto final debe contener el identificador y el nombre saneado.');
+expect_true($test_mail['subject'] === '[' . $message_identifier . '] Nueva consulta general en Mi Web & Panamá de Emilio Álvarez', 'El asunto final debe contener el identificador, el nombre de la web y el nombre saneado.');
 expect_true(strpos($test_mail['body'], 'Consulta de prueba') !== false && strpos($test_mail['body'], $message_identifier) === false, 'El cuerpo debe permanecer sin cambios y no duplicar el identificador.');
 
 $verification_method = new ReflectionMethod(Formularios_PW_Contact_Form::class, 'send_verification_email');
 $verification_method->setAccessible(true);
 $verification_sent = $verification_method->invoke($contact_form, 'cliente@example.com', '4R5Y');
 expect_true($verification_sent === true, 'El correo de validación debe conservar su funcionamiento.');
-expect_true($test_mail['subject'] === '[CodePTY] 4R5Y es tu clave para enviar la consulta', 'La clave debe aparecer inmediatamente después de [CodePTY] en el asunto.');
+expect_true($test_mail['subject'] === '[Mi Web & Panamá] 4R5Y es tu clave para enviar la consulta', 'La clave debe aparecer inmediatamente después del nombre de la web en el asunto.');
 expect_true(strpos($test_mail['body'], 'Tu clave de verificación es: 4R5Y') !== false, 'El cuerpo del correo de validación debe conservar la misma clave.');
+
+require __DIR__ . '/contact-flow.php';
 
 echo "OK: {$test_passed} comprobaciones del plugin\n";

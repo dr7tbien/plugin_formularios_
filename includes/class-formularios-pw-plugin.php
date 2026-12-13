@@ -36,11 +36,12 @@ final class Formularios_PW_Plugin
     }
 
     /**
-     * run - Registra el formulario público y el actualizador desde GitHub.
+     * run - Registra el formulario público, el antispam y el actualizador desde GitHub.
      */
     public function run(): void
     {
         Formularios_PW_Contact_Buttons::register();
+        Formularios_PW_Antispam::register();
         (new Formularios_PW_Contact_Form())->register();
         (new Formularios_PW_Updater())->register();
     }

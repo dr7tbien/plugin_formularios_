@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Formularios CodePTY
- * Description: Formulario de contacto verificado con envío directo por email.
- * Version: 0.6.10
+ * Description: Formulario de contacto con ALTCHA y envío directo por email; pide una clave solo ante la duda.
+ * Version: 0.7.0
  * Author: CodePTY
  * Text Domain: formularios-pw
  * Update URI: https://github.com/dr7tbien/plugin_formularios_
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('FORMULARIOS_PW_VERSION', '0.6.10');
+define('FORMULARIOS_PW_VERSION', '0.7.0');
 define('FORMULARIOS_PW_FILE', __FILE__);
 define('FORMULARIOS_PW_DIR', plugin_dir_path(__FILE__));
 define('FORMULARIOS_PW_URL', plugin_dir_url(__FILE__));
@@ -37,6 +37,9 @@ function autoload_formularios_pw_files(): void
 {
     $files = array(
         FORMULARIOS_PW_DIR . 'includes/class-formularios-pw-rate-limit.php',
+        FORMULARIOS_PW_DIR . 'includes/interface-formularios-pw-antispam-provider.php',
+        FORMULARIOS_PW_DIR . 'includes/class-formularios-pw-altcha.php',
+        FORMULARIOS_PW_DIR . 'includes/class-formularios-pw-antispam.php',
         FORMULARIOS_PW_DIR . 'includes/class-formularios-pw-contact-buttons.php',
         FORMULARIOS_PW_DIR . 'includes/class-formularios-pw-contact-form.php',
         FORMULARIOS_PW_DIR . 'includes/class-formularios-pw-updater.php',

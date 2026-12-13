@@ -110,7 +110,7 @@
             body.set('action', action);
             body.set('nonce', formulariosPWContact.nonce);
             body.set('submission_id', submissionId.value);
-            ['name', 'phone', 'email', 'message', 'website', 'form_started', 'origin_url', 'codepty_contact_nonce'].forEach(function (name) {
+            ['name', 'phone', 'email', 'message', 'website', 'form_started', 'origin_url', 'codepty_contact_nonce', formulariosPWContact.antispamField].forEach(function (name) {
                 var field = form.querySelector('[name="' + name + '"]');
                 body.set(name, field ? field.value : '');
             });
@@ -195,19 +195,63 @@
         }
 
         /**
-         * sendCode - Solicita por email una clave temporal para esta consulta.
+         * waitForAntispam - Espera brevemente a que el widget antispam deje su respuesta.
          *
-         * @return {Promise<void>} Operación que termina al mostrar verificación o error.
+         * Es independiente del proveedor: solo observa el campo de respuesta. Si el widget
+         * no termina a tiempo se continúa sin respuesta y el servidor pedirá la clave.
+         *
+         * @param {number} timeout Milisegundos máximos de espera.
+         * @return {Promise<void>} Promesa que se resuelve siempre.
          */
-        function sendCode() {
-            setBusy(startButton, true, 'Enviando clave…', 'Enviar consulta por email');
+        function waitForAntispam(timeout) {
+            var container = form.querySelector('[data-antispam]');
+            if (!container) {
+                return Promise.resolve();
+            }
+
+            var widget = container.firstElementChild;
+            if (widget && typeof widget.verify === 'function' && typeof widget.getState === 'function'
+                && ['unverified', 'expired', 'error'].indexOf(widget.getState()) !== -1) {
+                try {
+                    widget.verify();
+                } catch (error) {
+                    // Sin respuesta antispam el servidor pedirá la clave por email.
+                }
+            }
+
+            var started = Date.now();
+            return new Promise(function (resolve) {
+                (function check() {
+                    var field = form.querySelector('[name="' + formulariosPWContact.antispamField + '"]');
+                    if ((field && field.value) || Date.now() - started >= timeout) {
+                        resolve();
+                        return;
+                    }
+                    window.setTimeout(check, 200);
+                }());
+            });
+        }
+
+        /**
+         * startContact - Envía la consulta; el servidor la entrega o pide la clave por email.
+         *
+         * @return {Promise<void>} Operación que termina al mostrar éxito, verificación o error.
+         */
+        function startContact() {
+            setBusy(startButton, true, 'Enviando…', 'Enviar consulta');
             setInitialError('');
-            return request(formulariosPWContact.sendCodeAction).then(function (data) {
-                showVerification();
+            return waitForAntispam(4000).then(function () {
+                return request(formulariosPWContact.startAction);
+            }).then(function (data) {
+                if (data.mode === 'code') {
+                    showVerification();
+                    return;
+                }
+                showSuccess(data);
             }).catch(function (error) {
                 setInitialError(error.message);
             }).finally(function () {
-                setBusy(startButton, false, 'Enviando clave…', 'Enviar consulta por email');
+                setBusy(startButton, false, 'Enviando…', 'Enviar consulta');
             });
         }
 
@@ -215,7 +259,7 @@
             if (!form.reportValidity()) {
                 return;
             }
-            sendCode();
+            startContact();
         });
 
         codeInputs.forEach(function (input, index) {

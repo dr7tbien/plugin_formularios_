@@ -13,20 +13,97 @@ WordPress no guarda el contenido de la consulta en base de datos, transients, se
 archivos. Los datos escritos permanecen en el navegador mientras el visitante completa la
 verificación y el envío.
 
-El formulario incluye verificación del email mediante una clave temporal de cuatro
-caracteres, nonce de WordPress, campo honeypot, comprobación firmada del tiempo de llenado
-y límites por IP y email. La consulta solamente puede enviarse después de validar la clave.
-El correo de validación permite leerla directamente desde el asunto:
+Desde la versión 0.7.0 la protección principal es **ALTCHA**, integrado en el propio plugin.
+Si el reto de ALTCHA se resuelve y no hay señales sospechosas, la consulta se envía
+directamente al pulsar **Enviar consulta**. Solo ante la duda se pide verificar el email con
+una clave temporal de cuatro caracteres. El correo de la clave permite leerla directamente
+desde el asunto, que empieza por el nombre de la web (título del sitio en WordPress):
 
 ```text
 [CodePTY] 4R5Y es tu clave para enviar la consulta
 ```
 
-El visitante completa primero su consulta y pulsa **Enviar consulta por email**. El formulario se
-sustituye entonces por cuatro casillas para la clave recibida. Al pulsar **Confirmar y
-enviar mensaje**, el servidor valida la clave y envía la consulta. El servidor conserva
-temporalmente solo hashes, caducidad, intentos y contadores necesarios para la verificación
-y protección contra abuso; nunca conserva el contenido del mensaje.
+Cuando se pide la clave, el formulario se sustituye por cuatro casillas. Al pulsar
+**Confirmar y enviar mensaje**, el servidor valida la clave y envía la consulta. El servidor
+conserva temporalmente solo hashes, caducidad, intentos y contadores necesarios para la
+verificación y la protección contra abuso; nunca conserva el contenido del mensaje.
+
+Además de ALTCHA se mantienen el nonce de WordPress, el campo honeypot, la comprobación
+firmada del tiempo de llenado y los límites por IP y email. El servidor valida que el nombre
+tenga como máximo 190 caracteres y el mensaje 4.000 caracteres (caracteres, no bytes).
+
+### Protección antispam: envío directo, clave o rechazo
+
+| Situación | Resultado |
+|---|---|
+| ALTCHA resuelto y sin señales sospechosas | Envío directo |
+| ALTCHA no carga, falla, caduca o se reutiliza | Clave por email |
+| Envío en menos de 8 segundos desde que se cargó el formulario | Clave por email |
+| Enlaces en nombre o mensaje (`http://`, `www.`, `[url`, dominios como `oferta.xyz`) | Clave por email |
+| Otro alfabeto (cirílico, chino, japonés, coreano, árabe, hebreo, griego, tailandés, devanagari) | Clave por email |
+| Palabras típicas de spam | Clave por email |
+| Dos o más intentos en la última hora desde la misma IP o con el mismo email | Clave por email |
+| Honeypot relleno | Rechazo silencioso (el bot recibe una respuesta de éxito) |
+| Límites de intentos, envíos o claves superados | Rechazo (HTTP 429) |
+
+Las direcciones de email escritas dentro del mensaje no cuentan como enlaces.
+
+### ALTCHA integrado
+
+- El widget oficial `altcha` (licencia MIT, versión 3.9.0) se incluye en
+  `assets/vendor/altcha/` junto con su traducción `es-es` y su licencia. No se usa ningún CDN.
+- El reto se genera y verifica en PHP (`Formularios_PW_Altcha`) con el formato v2 de ALTCHA
+  (`PBKDF2/SHA-256`) y firma HMAC-SHA256. El endpoint es
+  `admin-ajax.php?action=formularios_pw_altcha_challenge`, limitado por IP.
+- Cada reto caduca a los 5 minutos y solo puede usarse una vez (se guarda temporalmente el
+  hash de su firma hasta que caduca).
+- El widget se resuelve solo mientras el visitante escribe (`auto="onload"`), sin logo ni
+  pie, en español. ALTCHA necesita HTTPS: sin contexto seguro el widget falla y el servidor
+  pide la clave por email.
+
+La clave de firma se define en `wp-config.php` (mínimo 32 caracteres):
+
+```php
+define('CODEPTY_ALTCHA_HMAC_KEY', 'una-cadena-aleatoria-larga-y-secreta');
+```
+
+Si no existe, el plugin genera una con `random_bytes()` y la guarda en la opción
+`formularios_pw_altcha_key` (sin autoload). `uninstall.php` borra esa opción.
+
+### Filtros
+
+| Filtro | Uso |
+|---|---|
+| `formularios_pw_spam_words` | Ampliar o cambiar la lista de palabras de spam. |
+| `formularios_pw_suspicious_scripts` | Cambiar los alfabetos Unicode sospechosos (`Cyrillic`, `Han`…). |
+| `formularios_pw_direct_min_fill_seconds` | Segundos mínimos para el envío directo (8 por defecto). |
+| `formularios_pw_requires_email_code` | Decisión final: recibe `bool`, motivos y contexto. |
+| `formularios_pw_altcha_cost` | Iteraciones PBKDF2 del reto (5000 por defecto). |
+| `formularios_pw_antispam_provider` | Sustituir o desactivar el proveedor antispam. |
+
+Ejemplo para ampliar la lista de spam desde el theme o un plugin propio:
+
+```php
+add_filter('formularios_pw_spam_words', function (array $words): array {
+    $words[] = 'oferta milagrosa';
+    return $words;
+});
+```
+
+### Preparado para Cloudflare Turnstile
+
+El antispam está organizado alrededor de la interfaz `Formularios_PW_Antispam_Provider`
+(`id`, `register`, `register_assets`, `render_field`, `verify`). ALTCHA es el proveedor
+actual. Para añadir Turnstile habrá que crear su clase, que escriba su respuesta en el campo
+`antispam_payload`, y seleccionarla en `Formularios_PW_Antispam::provider()` cuando existan
+estas constantes en `wp-config.php`:
+
+```php
+define('CODEPTY_TURNSTILE_SITE_KEY', '...');
+define('CODEPTY_TURNSTILE_SECRET_KEY', '...');
+```
+
+Turnstile todavía no está implementado: hoy esas constantes no tienen efecto.
 
 ### Página de origen
 
@@ -51,7 +128,9 @@ caracteres aleatorios del alfabeto `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. El sufijo 
 con `random_int()` para reducir el riesgo de colisiones entre formularios procesados durante
 el mismo segundo. Ningún campo del visitante interviene en el identificador. El nombre se
 sanea por separado, conserva tildes y apóstrofos seguros, elimina controles y saltos de línea
-y se limita a 80 caracteres antes de incorporarlo al asunto. El cuerpo no cambia.
+y se limita a 80 caracteres antes de incorporarlo al asunto. El cuerpo no cambia. «CodePTY»
+es el nombre de la web configurado en **Ajustes > Generales > Título del sitio**; si está
+vacío se usa el dominio.
 
 ### Configuración del destinatario
 
@@ -66,7 +145,8 @@ muestra un error genérico al visitante. Los administradores reciben un aviso cl
 panel de WordPress.
 
 DR Sendmail es responsable del transporte SMTP. `formularios_` no contiene credenciales
-SMTP ni configura el servidor de correo.
+SMTP ni configura el servidor de correo. Los administradores ven un aviso en el panel si
+DR Sendmail no está activo o si está activo pero sin el SMTP configurado.
 
 ### Botones de teléfono y WhatsApp
 
@@ -227,19 +307,23 @@ wp plugin get formularios_ --field=version
 ```
 
 El script solo crea un ZIP local. No cambia versiones, no ejecuta Git y no publica nada.
-Excluye `.git`, pruebas y scripts; además bloquea nombres de archivos privados y patrones
+Excluye `.git`, pruebas, scripts y `CLAUDE.md`; además bloquea nombres de archivos privados y patrones
 habituales de claves antes de empaquetar.
 
 ## Pruebas y diagnóstico
 
-Ejecutar las pruebas aisladas del actualizador:
+Ejecutar las pruebas aisladas:
 
 ```bash
 php tests/run.php
 ```
 
-Estas cubren ausencia de releases, versiones igual/inferior/superior, drafts, prereleases,
-errores remotos, URL de descarga no autorizada, caché y limpieza tras actualizar.
+Cubren el actualizador (ausencia de releases, versiones igual/inferior/superior, drafts,
+prereleases, errores remotos, URL de descarga no autorizada, caché y limpieza), los botones
+de contacto y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
+clave por email y rechazo), ALTCHA (uso único, caducidad, firma y solución alteradas, clave
+desde constante u opción), las señales antispam, los límites de longitud y el aviso de
+DR Sendmail.
 
 Si WordPress no muestra una actualización, comprobar:
 
@@ -467,3 +551,7 @@ El script escucha `panelspty:loaded` e inicializa únicamente formularios nuevos
 conservando los eventos de los ya activos. El theme debe cargar los recursos
 del formulario en la página base antes de abrir paneles. La URL de origen
 se toma del panel correspondiente o de Home durante su restauración.
+
+El widget de ALTCHA es un web component: los scripts del widget son dependencias del script
+del formulario, así que se cargan junto a él en la página base, y cada `<altcha-widget>`
+insertado después dentro de un panel se inicializa solo y pide su propio reto.
