@@ -5,29 +5,25 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Formularios_PW_Contact_Buttons - Genera alternativas de contacto exclusivas para smartphones.
+ * Formularios_PW_Contact_Buttons - Botones de teléfono y WhatsApp configurados en Ajustes.
+ *
+ * Los números se muestran tal como los escribe el administrador; los enlaces `tel:` y
+ * `wa.me` se construyen solo con sus dígitos (y el «+» inicial en `tel:`).
  */
 final class Formularios_PW_Contact_Buttons
 {
     /**
-     * register - Registra avisos administrativos para configuraciones incompletas.
+     * render - Devuelve los botones configurados en versión móvil y de escritorio.
      *
-     * @return void
-     */
-    public static function register(): void
-    {
-        add_action('admin_notices', array(__CLASS__, 'render_admin_notice'));
-    }
-
-    /**
-     * render - Devuelve los botones solicitados con enlaces seguros y accesibles.
+     * En móvil son enlaces para llamar o abrir WhatsApp; en escritorio el número se muestra
+     * como texto seleccionable. El JS añade `is-smartphone` para elegir la versión.
      *
-     * @return string HTML seguro o cadena vacía cuando no hay opciones válidas.
+     * @return string HTML seguro o cadena vacía cuando no hay números.
      */
     public static function render(): string
     {
-        $configuration = self::configuration();
-        if (!$configuration['buttons']) {
+        $buttons = self::resolve(Formularios_PW_Settings::get('phone'), Formularios_PW_Settings::get('whatsapp'));
+        if (!$buttons) {
             return '';
         }
 
@@ -35,29 +31,51 @@ final class Formularios_PW_Contact_Buttons
         ?>
         <aside class="codepty-contact__alternatives" aria-label="Otras formas de contacto">
             <p class="codepty-contact__alternatives-intro">También puedes contactarnos aquí:</p>
-            <div class="codepty-contact__alternatives-list">
-                <?php foreach ($configuration['buttons'] as $button) : ?>
-                    <?php if ($button['type'] === 'whatsapp') : ?>
-                        <a class="codepty-contact__alternative codepty-contact__alternative--whatsapp" href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_attr('Abrir WhatsApp con el número ' . $button['display']); ?>">
+            <div class="codepty-contact__alternatives-list codepty-contact__alternatives-list--mobile">
+                <?php foreach ($buttons as $button) : ?>
+                    <?php if ('whatsapp' === $button['type']) : ?>
+                        <a class="codepty-contact__alternative codepty-contact__alternative--whatsapp" href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp" aria-label="<?php echo esc_attr('Abrir WhatsApp con el número ' . $button['display']); ?>">
                             <?php echo self::whatsapp_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                             <span>WhatsApp <?php echo esc_html($button['display']); ?></span>
                         </a>
-                    <?php elseif ($button['type'] === 'phone') : ?>
-                        <a class="codepty-contact__alternative codepty-contact__alternative--phone" href="<?php echo esc_url($button['tel_url'], array('tel')); ?>" aria-label="<?php echo esc_attr('Llamar al número ' . $button['display']); ?>">
+                    <?php elseif ('phone' === $button['type']) : ?>
+                        <a class="codepty-contact__alternative codepty-contact__alternative--phone" href="<?php echo esc_url($button['tel_url'], array('tel')); ?>" data-contact-method="phone" aria-label="<?php echo esc_attr('Llamar al número ' . $button['display']); ?>">
                             <?php echo self::phone_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                             <span>Llamar al <?php echo esc_html($button['display']); ?></span>
                         </a>
                     <?php else : ?>
                         <div class="codepty-contact__alternative codepty-contact__alternative--combined">
-                            <a class="codepty-contact__combined-phone" href="<?php echo esc_url($button['tel_url'], array('tel')); ?>" aria-label="<?php echo esc_attr('Llamar al número ' . $button['display']); ?>">
+                            <a class="codepty-contact__combined-phone" href="<?php echo esc_url($button['tel_url'], array('tel')); ?>" data-contact-method="phone" aria-label="<?php echo esc_attr('Llamar al número ' . $button['display']); ?>">
                                 <?php echo self::phone_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                             </a>
-                            <a class="codepty-contact__combined-whatsapp" href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_attr('Abrir WhatsApp con el número ' . $button['display']); ?>">
+                            <a class="codepty-contact__combined-whatsapp" href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp" aria-label="<?php echo esc_attr('Abrir WhatsApp con el número ' . $button['display']); ?>">
                                 <?php echo self::whatsapp_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                                 <span><?php echo esc_html($button['display']); ?></span>
                             </a>
                         </div>
                     <?php endif; ?>
+                <?php endforeach; ?>
+            </div>
+            <div class="codepty-contact__alternatives-list codepty-contact__alternatives-list--desktop">
+                <?php foreach ($buttons as $button) : ?>
+                    <p class="codepty-contact__alternative codepty-contact__alternative--text codepty-contact__alternative--<?php echo esc_attr($button['type']); ?>">
+                        <?php if ('whatsapp' !== $button['type']) : ?>
+                            <?php echo self::phone_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                        <?php endif; ?>
+                        <?php if ('phone' !== $button['type']) : ?>
+                            <?php echo self::whatsapp_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                        <?php endif; ?>
+                        <span class="codepty-contact__alternative-label">
+                            <?php if ('phone' === $button['type']) : ?>
+                                Teléfono:
+                            <?php elseif ('whatsapp' === $button['type']) : ?>
+                                <a href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp">WhatsApp</a>:
+                            <?php else : ?>
+                                Teléfono y <a href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp">WhatsApp</a>:
+                            <?php endif; ?>
+                        </span>
+                        <span class="codepty-contact__number" data-contact-method="<?php echo esc_attr($button['type']); ?>"><?php echo esc_html($button['display']); ?></span>
+                    </p>
                 <?php endforeach; ?>
             </div>
         </aside>
@@ -66,132 +84,54 @@ final class Formularios_PW_Contact_Buttons
     }
 
     /**
-     * render_admin_notice - Avisa si un botón activo carece de un número válido.
+     * resolve - Decide qué botones mostrar a partir de los números guardados.
      *
-     * @return void
+     * Iguales (mismo texto tras recortar) → un botón combinado. Distintos → dos botones.
+     * Solo uno → ese botón. Ninguno → nada.
+     *
+     * @param string $phone Número de teléfono tal como se guardó.
+     * @param string $whatsapp Número de WhatsApp tal como se guardó.
+     * @return array<int,array<string,string>> Botones con tipo, texto y enlaces.
      */
-    public static function render_admin_notice(): void
+    public static function resolve(string $phone, string $whatsapp): array
     {
-        if (!current_user_can('manage_options')) {
-            return;
+        $phone = self::number_data($phone);
+        $whatsapp = self::number_data($whatsapp);
+
+        if ($phone && $whatsapp && $phone['display'] === $whatsapp['display']) {
+            return array(array_merge(array('type' => 'combined'), $whatsapp));
         }
 
-        $configuration = self::configuration();
-        if (!$configuration['errors']) {
-            return;
-        }
-
-        echo '<div class="notice notice-warning"><p><strong>'
-            . esc_html__('Formularios CodePTY:', 'formularios-pw')
-            . '</strong> '
-            . esc_html(implode(' ', $configuration['errors']))
-            . '</p></div>';
-    }
-
-    /**
-     * configuration - Lee constantes y construye la configuración efectiva.
-     *
-     * @return array Botones válidos y avisos administrativos.
-     */
-    public static function configuration(): array
-    {
-        return self::resolve_configuration(
-            array(
-                'whatsapp' => self::constant_is_true('CODEPTY_SHOW_WHATSAPP_BUTTON_ON_SMARTPHONES'),
-                'phone' => self::constant_is_true('CODEPTY_SHOW_PHONE_BUTTON_ON_SMARTPHONES'),
-                'combined' => self::constant_is_true('CODEPTY_SHOW_PHONE_WHATSAPP_BUTTON_ON_SMARTPHONES'),
-            ),
-            array(
-                'whatsapp' => defined('CODEPTY_CONTACT_WHATSAPP') ? (string) CODEPTY_CONTACT_WHATSAPP : '',
-                'phone' => defined('CODEPTY_CONTACT_PHONE') ? (string) CODEPTY_CONTACT_PHONE : '',
-            )
-        );
-    }
-
-    /**
-     * resolve_configuration - Resuelve de forma independiente las tres opciones solicitadas.
-     *
-     * @param array $flags Estados de WhatsApp, teléfono y combinado.
-     * @param array $numbers Números configurados para WhatsApp y teléfono.
-     * @return array Botones válidos y errores de configuración.
-     */
-    public static function resolve_configuration(array $flags, array $numbers): array
-    {
         $buttons = array();
-        $errors = array();
-        $whatsapp = self::normalize_number((string) ($numbers['whatsapp'] ?? ''));
-        $phone = self::normalize_number((string) ($numbers['phone'] ?? ''));
-
-        if (!empty($flags['whatsapp'])) {
-            if ($whatsapp) {
-                $buttons[] = self::button_data('whatsapp', $whatsapp);
-            } else {
-                $errors[] = 'El botón de WhatsApp está activado, pero CODEPTY_CONTACT_WHATSAPP no contiene un número válido.';
-            }
+        if ($whatsapp) {
+            $buttons[] = array_merge(array('type' => 'whatsapp'), $whatsapp);
+        }
+        if ($phone) {
+            $buttons[] = array_merge(array('type' => 'phone'), $phone);
         }
 
-        if (!empty($flags['phone'])) {
-            if ($phone) {
-                $buttons[] = self::button_data('phone', $phone);
-            } else {
-                $errors[] = 'El botón de teléfono está activado, pero CODEPTY_CONTACT_PHONE no contiene un número válido.';
-            }
-        }
-
-        if (!empty($flags['combined'])) {
-            if ($whatsapp) {
-                $buttons[] = self::button_data('combined', $whatsapp);
-            } else {
-                $errors[] = 'El botón combinado está activado, pero CODEPTY_CONTACT_WHATSAPP no contiene un número válido.';
-            }
-        }
-
-        return array('buttons' => $buttons, 'errors' => $errors);
+        return $buttons;
     }
 
     /**
-     * normalize_number - Convierte un teléfono internacional a formato seguro.
+     * number_data - Prepara un número para mostrarlo y enlazarlo sin reinterpretarlo.
      *
-     * @param string $raw_number Valor definido en wp-config.php.
-     * @return array|null Número para mostrar, tel y wa.me, o null si es inválido.
+     * @param string $raw Número tal como se guardó.
+     * @return array|null Texto visible, enlace tel y enlace wa.me, o null si no hay dígitos.
      */
-    public static function normalize_number(string $raw_number): ?array
+    public static function number_data(string $raw): ?array
     {
-        $compact = preg_replace('/[\s().-]+/', '', trim($raw_number));
-        if (!is_string($compact) || !preg_match('/^\+?([1-9][0-9]{7,14})$/', $compact, $matches)) {
+        $display = trim($raw);
+        $digits = (string) preg_replace('/[^0-9]+/', '', $display);
+        if ('' === $digits) {
             return null;
         }
 
-        $digits = $matches[1];
-
         return array(
-            'display' => '+' . $digits,
-            'tel_url' => 'tel:+' . $digits,
+            'display' => $display,
+            'tel_url' => 'tel:' . ('+' === substr($display, 0, 1) ? '+' : '') . $digits,
             'whatsapp_url' => 'https://wa.me/' . $digits,
         );
-    }
-
-    /**
-     * constant_is_true - Considera activada solo una constante booleana con valor true.
-     *
-     * @param string $name Nombre exacto de la constante.
-     * @return bool Estado solicitado sin valores predeterminados.
-     */
-    private static function constant_is_true(string $name): bool
-    {
-        return defined($name) && constant($name) === true;
-    }
-
-    /**
-     * button_data - Construye los datos comunes de un botón ya validado.
-     *
-     * @param string $type Tipo de botón.
-     * @param array  $number Número normalizado.
-     * @return array Datos listos para renderizar.
-     */
-    private static function button_data(string $type, array $number): array
-    {
-        return array_merge(array('type' => $type), $number);
     }
 
     /**

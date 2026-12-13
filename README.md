@@ -6,8 +6,8 @@ el shortcode `[codepty_formulario_contacto]`.
 ## Formulario de contacto general
 
 El shortcode `[codepty_formulario_contacto]` envía cada consulta directamente mediante
-`wp_mail()` al destinatario definido en `CODEPTY_CONTACT_EMAIL`. DR Sendmail gestiona el
-transporte SMTP de forma independiente.
+`wp_mail()` al email configurado en **Ajustes > Formularios CodePTY**. DR Sendmail gestiona
+el transporte SMTP de forma independiente.
 
 WordPress no guarda el contenido de la consulta en base de datos, transients, sesiones ni
 archivos. Los datos escritos permanecen en el navegador mientras el visitante completa la
@@ -80,6 +80,7 @@ Si no existe, el plugin genera una con `random_bytes()` y la guarda en la opció
 | `formularios_pw_requires_email_code` | Decisión final: recibe `bool`, motivos y contexto. |
 | `formularios_pw_altcha_cost` | Iteraciones PBKDF2 del reto (5000 por defecto). |
 | `formularios_pw_antispam_provider` | Sustituir o desactivar el proveedor antispam. |
+| `formularios_pw_contact_email` | Cambiar el email que recibe las consultas (parte del de Ajustes). |
 
 Ejemplo para ampliar la lista de spam desde el theme o un plugin propio:
 
@@ -132,17 +133,36 @@ y se limita a 80 caracteres antes de incorporarlo al asunto. El cuerpo no cambia
 es el nombre de la web configurado en **Ajustes > Generales > Título del sitio**; si está
 vacío se usa el dominio.
 
-### Configuración del destinatario
+### Ajustes (desde la 0.8.0)
 
-El destinatario se define antes de cargar el plugin:
+Toda la configuración está en **Ajustes > Formularios CodePTY** (también hay un enlace
+**Ajustes** junto a **Desactivar** en la lista de plugins). Solo la ven y la guardan los
+administradores (`manage_options`), con nonce de la Settings API y todo saneado. Se guarda
+en la opción `formularios_pw_settings`, que se borra al desinstalar el plugin.
 
-```php
-define('CODEPTY_CONTACT_EMAIL', 'codepty0@gmail.com');
-```
+La pantalla empieza vacía: no hay valores por defecto ni se copian las antiguas constantes.
 
-Si la constante falta o no contiene un email válido, el formulario no intenta enviar y
-muestra un error genérico al visitante. Los administradores reciben un aviso claro en el
-panel de WordPress.
+| Ajuste | Uso |
+|---|---|
+| Email que recibe las consultas | Privado, no se muestra en la web. Obligatorio para que el formulario funcione. |
+| Número de WhatsApp | Botón de WhatsApp. Vacío: sin botón. |
+| Número de teléfono | Botón de llamada. Vacío: sin botón. |
+| Leyenda: texto | Texto plano destacado arriba del todo (por ejemplo, «La oferta del mes son 120$»). Vacío: sin leyenda. |
+| Leyenda: color de fondo y del texto | Colores hexadecimales (selector de color de WordPress). Vacío: sin color propio. |
+| Leyenda: tamaño | En rem, entre 0.5 y 3. Vacío: tamaño normal. La leyenda usa la fuente del sistema. |
+
+Si un valor no es válido no se guarda: se conserva el anterior y se muestra un aviso.
+
+**Sin email** (o con uno no válido), el formulario se sustituye por el mensaje «El
+formulario de contacto no está disponible en este momento», el servidor rechaza las
+consultas con un 503 y los administradores ven un aviso con enlace a los ajustes. La leyenda
+y los botones siguen viéndose.
+
+**Constantes antiguas.** Hasta la 0.7.1 la configuración estaba en `wp-config.php`. Si
+siguen definidas `CODEPTY_CONTACT_EMAIL`, `CODEPTY_CONTACT_PHONE`,
+`CODEPTY_CONTACT_WHATSAPP` o alguna `CODEPTY_SHOW_*_ON_SMARTPHONES`, el panel avisa: «Estas
+constantes ya no se usan; configura el plugin en Ajustes y bórralas». El plugin las ignora.
+`CODEPTY_ALTCHA_HMAC_KEY` sí se sigue usando.
 
 DR Sendmail es responsable del transporte SMTP. `formularios_` no contiene credenciales
 SMTP ni configura el servidor de correo. Los administradores ven un aviso en el panel si
@@ -150,44 +170,32 @@ DR Sendmail no está activo o si está activo pero sin el SMTP configurado.
 
 ### Botones de teléfono y WhatsApp
 
-El formulario por email funciona siempre de manera independiente. Debajo puede aparecer el
-texto **También puedes contactarnos aquí:** seguido de alternativas discretas que JavaScript
-muestra exclusivamente cuando detecta un smartphone. En escritorio, tabletas y navegadores
-sin JavaScript permanecen ocultas.
+El formulario por email funciona siempre de manera independiente. Debajo aparece el texto
+**También puedes contactarnos aquí:** seguido de los botones que tengan número:
 
-La configuración se lee exclusivamente desde `wp-config.php`:
+| Números | Resultado |
+|---|---|
+| Iguales (mismo texto tras quitar espacios de los extremos) | Un botón combinado: el icono de teléfono llama y el resto abre WhatsApp. |
+| Distintos | Dos botones apilados: WhatsApp y teléfono. |
+| Solo uno | Ese botón. |
+| Ninguno | Nada. |
 
-```php
-define('CODEPTY_SHOW_WHATSAPP_BUTTON_ON_SMARTPHONES', false);
-define('CODEPTY_SHOW_PHONE_BUTTON_ON_SMARTPHONES', false);
-define('CODEPTY_SHOW_PHONE_WHATSAPP_BUTTON_ON_SMARTPHONES', true);
+Se muestran en móvil y en escritorio. En smartphones son enlaces para llamar (`tel:`) o
+abrir WhatsApp (`wa.me`). En escritorio, tabletas o sin JavaScript, el número se ve como
+texto que se selecciona con un clic para copiarlo, y «WhatsApp» enlaza a `wa.me`.
 
-define('CODEPTY_CONTACT_WHATSAPP', '+507 6672 6470');
-define('CODEPTY_CONTACT_PHONE', '+507 6672 6470');
-```
+El plugin no modifica ni interpreta los números: se muestran tal como se escriben (solo se
+quitan espacios de los extremos). Los enlaces se construyen con sus dígitos; `tel:` conserva
+el `+` inicial si lo hay. Para WhatsApp hay que incluir el prefijo del país.
 
-Cada opción se evalúa independientemente. Una constante ausente o con valor distinto del
-booleano `true` equivale a desactivada:
+### Medición en Google Analytics
 
-| WhatsApp | Teléfono | Combinado | Resultado en smartphone |
-|---|---|---|---|
-| `false` | `false` | `false` | Ningún botón |
-| `true` | `false` | `false` | WhatsApp |
-| `false` | `true` | `false` | Teléfono |
-| `true` | `true` | `false` | WhatsApp y teléfono |
-| `false` | `false` | `true` | Combinado |
-| `true` | `false` | `true` | WhatsApp y combinado |
-| `false` | `true` | `true` | Teléfono y combinado |
-| `true` | `true` | `true` | Los tres botones |
-
-El botón individual de WhatsApp usa `CODEPTY_CONTACT_WHATSAPP`; el individual de teléfono
-usa `CODEPTY_CONTACT_PHONE`. El combinado siempre usa `CODEPTY_CONTACT_WHATSAPP` para sus dos
-zonas: solo el icono azul de teléfono abre `tel:`, mientras que el icono verde de WhatsApp,
-el número y el resto abren `wa.me`. Son enlaces hermanos accesibles, nunca enlaces anidados.
-
-Los números admiten `+`, espacios, puntos, guiones y paréntesis, pero deben representar un
-número internacional de 8 a 15 dígitos que no comience por cero. Una opción activa con un
-número ausente o inválido no genera enlaces; solo los administradores reciben un aviso.
+Los clics en los botones envían el evento `contact_click` con los parámetros
+`contact_method` (`phone`, `whatsapp` o `combined`) y `contact_action` (`call`, `open` o
+`copy`, este último al copiar el número en escritorio). Se usa `gtag` si existe (con
+`transport_type: 'beacon'`); si no, se añade a `dataLayer` (Tag Manager). Sin ninguno de
+los dos no se hace nada y no hay errores. Para verlo en los informes de GA4 conviene
+registrar ambos parámetros como dimensiones personalizadas.
 
 ## Actualizaciones desde GitHub
 
@@ -329,8 +337,9 @@ php tests/run.php
 
 Cubren el actualizador (ausencia de releases, versiones igual/inferior/superior, drafts,
 prereleases, errores remotos, URL de descarga no autorizada, caché, limpieza y comprobación
-forzada con «Comprobar de nuevo»), los botones
-de contacto y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
+forzada con «Comprobar de nuevo»); en `tests/settings.php`, los ajustes (saneado, botones
+con números iguales, distintos, uno o ninguno, leyenda con y sin texto, falta de email y
+aviso de constantes antiguas) y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
 clave por email y rechazo), ALTCHA (uso único, caducidad, firma y solución alteradas, clave
 desde constante u opción), las señales antispam, los límites de longitud y el aviso de
 DR Sendmail.

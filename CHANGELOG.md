@@ -2,6 +2,26 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.8.0
+
+- Nueva pantalla **Ajustes > Formularios CodePTY** (y enlace **Ajustes** junto a
+  **Desactivar**), solo para administradores: email que recibe las consultas (privado),
+  números de WhatsApp y de teléfono, y leyenda (texto, color de fondo, color del texto y
+  tamaño en rem, con la fuente del sistema). Se guarda en la opción `formularios_pw_settings`.
+- Eliminadas todas las constantes de configuración (`CODEPTY_CONTACT_EMAIL`,
+  `CODEPTY_CONTACT_PHONE`, `CODEPTY_CONTACT_WHATSAPP` y las `CODEPTY_SHOW_*`), sin migración
+  ni valores por defecto. Si siguen en `wp-config.php`, el panel avisa para borrarlas.
+  `CODEPTY_ALTCHA_HMAC_KEY` se mantiene.
+- Botones: se muestran los que tengan número, en móvil y en escritorio. Números iguales: un
+  botón combinado; distintos: dos botones apilados. Los números se muestran tal cual; en
+  escritorio se ven como texto para copiarlos.
+- Leyenda opcional arriba del todo, independiente de los botones.
+- Sin email, el formulario muestra «no disponible», el servidor rechaza las consultas (503)
+  y el panel avisa con enlace a los ajustes.
+- Evento `contact_click` en Google Analytics (`gtag` o `dataLayer`) al pulsar los botones o
+  copiar el número; sin GA no hace nada.
+- Al desinstalar se borra la opción de ajustes.
+
 ## 0.7.1
 
 - Corregido: «Comprobar de nuevo» en **Escritorio > Actualizaciones** consulta GitHub de

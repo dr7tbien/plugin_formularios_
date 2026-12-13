@@ -2,11 +2,37 @@
     'use strict';
 
     var initialized = new WeakSet();
+
+    /**
+     * isSmartphone - Detecta teléfonos sin clasificar tabletas como smartphones.
+     *
+     * @return {boolean} Indica si deben mostrarse los botones móviles en vez de los números como texto.
+     */
+    function isSmartphone() {
+        if (navigator.userAgentData && navigator.userAgentData.mobile === true) {
+            return true;
+        }
+
+        return /Android.+Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|webOS|BlackBerry/i.test(navigator.userAgent || '');
+    }
+
+    /**
+     * initializeForms - Prepara los formularios y botones nuevos dentro de un contenedor.
+     *
+     * @param {ParentNode} root Documento o contenedor recién cargado.
+     * @return {void}
+     */
     function initializeForms(root) {
+    if (isSmartphone()) {
+        // También cuando no hay formulario (falta el email) pero sí botones.
+        root.querySelectorAll('.codepty-contact').forEach(function (contact) {
+            contact.classList.add('is-smartphone');
+        });
+    }
+
     root.querySelectorAll('.codepty-contact__form').forEach(function (form) {
         if (initialized.has(form)) return;
         initialized.add(form);
-        var contact = form.closest('.codepty-contact');
         var initialView = form.querySelector('.codepty-contact__initial');
         var verificationView = form.querySelector('.codepty-contact__verification');
         var successView = form.querySelector('.codepty-contact__success');
@@ -29,23 +55,6 @@
         if (originUrl) {
             var panel = form.closest('.panels-pty-panel');
             originUrl.value = panel ? panel.dataset.url : (document.querySelector('.panels-pty-root.has-panels') && window.PANELS_PTY_CONFIG ? window.PANELS_PTY_CONFIG.homeUrl : window.location.href);
-        }
-
-        if (contact && isSmartphone()) {
-            contact.classList.add('is-smartphone');
-        }
-
-        /**
-         * isSmartphone - Detecta teléfonos sin clasificar tabletas como smartphones.
-         *
-         * @return {boolean} Indica si pueden mostrarse las alternativas móviles.
-         */
-        function isSmartphone() {
-            if (navigator.userAgentData && navigator.userAgentData.mobile === true) {
-                return true;
-            }
-
-            return /Android.+Mobile|iPhone|iPod|Windows Phone|IEMobile|Opera Mini|webOS|BlackBerry/i.test(navigator.userAgent || '');
         }
 
         /**
@@ -424,6 +433,58 @@
 
     });
     }
+
+    /**
+     * trackContact - Envía a Google Analytics el evento `contact_click`, si GA está presente.
+     *
+     * Usa `gtag` si existe y, si no, `dataLayer` (Tag Manager). Sin ninguno no hace nada y
+     * nunca lanza errores.
+     *
+     * @param {string} method Método de contacto: phone, whatsapp o combined.
+     * @param {string} action Acción: call, open o copy.
+     * @return {void}
+     */
+    function trackContact(method, action) {
+        try {
+            var params = {contact_method: method, contact_action: action};
+            if (typeof window.gtag === 'function') {
+                params.transport_type = 'beacon';
+                window.gtag('event', 'contact_click', params);
+            } else if (window.dataLayer && typeof window.dataLayer.push === 'function') {
+                params.event = 'contact_click';
+                window.dataLayer.push(params);
+            }
+        } catch (error) {
+            // La medición nunca debe romper el contacto.
+        }
+    }
+
+    /**
+     * closestElement - Devuelve el elemento más cercano que cumple el selector, partiendo de un nodo.
+     *
+     * @param {Node|null} node Nodo de partida (puede ser de texto).
+     * @param {string} selector Selector CSS.
+     * @return {Element|null} Elemento encontrado o null.
+     */
+    function closestElement(node, selector) {
+        var element = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+        return element && element.closest ? element.closest(selector) : null;
+    }
+
+    document.addEventListener('click', function (event) {
+        var link = closestElement(event.target, '.codepty-contact__alternatives a[data-contact-method]');
+        if (!link) return;
+        var method = link.getAttribute('data-contact-method');
+        trackContact(method, method === 'phone' ? 'call' : 'open');
+    });
+
+    document.addEventListener('copy', function () {
+        var selection = window.getSelection ? window.getSelection() : null;
+        var number = selection ? closestElement(selection.anchorNode, '.codepty-contact__number[data-contact-method]') : null;
+        if (!number) return;
+        trackContact(number.getAttribute('data-contact-method'), 'copy');
+    });
+
     document.addEventListener('panelspty:loaded', function () { initializeForms(document); });
     initializeForms(document);
 }());

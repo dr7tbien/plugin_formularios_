@@ -187,7 +187,6 @@ function expect_true($condition, string $message): void
 }
 
 require dirname(__DIR__) . '/includes/class-formularios-pw-updater.php';
-require dirname(__DIR__) . '/includes/class-formularios-pw-contact-buttons.php';
 
 $updater = new Formularios_PW_Updater();
 
@@ -233,73 +232,15 @@ $updater->get_release();
 $updater->clear_release_cache();
 expect_true(get_site_transient('formularios_pw_github_release') === false, 'La comprobación manual de WordPress debe limpiar la caché.');
 
-$valid_numbers = array('whatsapp' => '+507 6672 6470', 'phone' => '+507 6123 4567');
-for ($combination = 0; $combination < 8; $combination++) {
-    $flags = array(
-        'whatsapp' => (bool) ($combination & 1),
-        'phone' => (bool) ($combination & 2),
-        'combined' => (bool) ($combination & 4),
-    );
-    $resolved = Formularios_PW_Contact_Buttons::resolve_configuration($flags, $valid_numbers);
-    $expected_count = (int) $flags['whatsapp'] + (int) $flags['phone'] + (int) $flags['combined'];
-    expect_true(count($resolved['buttons']) === $expected_count && !$resolved['errors'], 'La combinación ' . $combination . ' debe respetar las tres constantes independientemente.');
-}
-
-$current_configuration = Formularios_PW_Contact_Buttons::configuration();
-expect_true(!$current_configuration['buttons'], 'Las constantes no definidas deben equivaler a false.');
-
-$combined = Formularios_PW_Contact_Buttons::resolve_configuration(
-    array('whatsapp' => false, 'phone' => false, 'combined' => true),
-    $valid_numbers
-);
-expect_true(count($combined['buttons']) === 1 && $combined['buttons'][0]['type'] === 'combined', 'La configuración actual debe mostrar solo el botón combinado.');
-expect_true($combined['buttons'][0]['tel_url'] === 'tel:+50766726470', 'El combinado debe llamar al número de WhatsApp.');
-expect_true($combined['buttons'][0]['whatsapp_url'] === 'https://wa.me/50766726470', 'El combinado debe abrir wa.me con el número normalizado.');
-
-foreach (array('', 'abc', '+123', '050766726470', '+1234567890123456') as $invalid_number) {
-    expect_true(Formularios_PW_Contact_Buttons::normalize_number($invalid_number) === null, 'Debe rechazarse el número inválido: ' . $invalid_number);
-}
-
-$invalid_combined = Formularios_PW_Contact_Buttons::resolve_configuration(
-    array('whatsapp' => false, 'phone' => false, 'combined' => true),
-    array('whatsapp' => '', 'phone' => '+50761234567')
-);
-expect_true(!$invalid_combined['buttons'] && count($invalid_combined['errors']) === 1, 'El combinado inválido no debe generar enlaces y debe producir un aviso administrativo.');
-
-$all_invalid = Formularios_PW_Contact_Buttons::resolve_configuration(
-    array('whatsapp' => true, 'phone' => true, 'combined' => true),
-    array('whatsapp' => 'inválido', 'phone' => '')
-);
-expect_true(!$all_invalid['buttons'] && count($all_invalid['errors']) === 3, 'Cada botón activo debe validar de forma independiente su número requerido.');
-
-define('CODEPTY_SHOW_WHATSAPP_BUTTON_ON_SMARTPHONES', false);
-define('CODEPTY_SHOW_PHONE_BUTTON_ON_SMARTPHONES', false);
-define('CODEPTY_SHOW_PHONE_WHATSAPP_BUTTON_ON_SMARTPHONES', true);
-define('CODEPTY_CONTACT_WHATSAPP', '+507 6672 6470');
-define('CODEPTY_CONTACT_PHONE', '+507 6123 4567');
-$combined_html = Formularios_PW_Contact_Buttons::render();
-expect_true(substr_count($combined_html, '<a ') === 2, 'El combinado debe contener exactamente dos enlaces hermanos.');
-expect_true(strpos($combined_html, 'tel:+50766726470') !== false, 'La zona telefónica combinada debe usar CODEPTY_CONTACT_WHATSAPP.');
-expect_true(strpos($combined_html, 'https://wa.me/50766726470') !== false, 'La zona restante combinada debe abrir WhatsApp.');
-$first_anchor = strpos($combined_html, '<a ');
-$first_close = strpos($combined_html, '</a>', $first_anchor);
-$second_anchor = strpos($combined_html, '<a ', $first_anchor + 1);
-expect_true($first_close !== false && $second_anchor !== false && $first_close < $second_anchor, 'El combinado no debe anidar enlaces.');
-expect_true(strpos($combined_html, 'También puedes contactarnos aquí:') !== false, 'Debe explicar amablemente que existen otras formas de contacto.');
-
-$contact_css = file_get_contents(dirname(__DIR__) . '/assets/css/contact-form.css');
-$contact_js = file_get_contents(dirname(__DIR__) . '/assets/js/contact-form.js');
-expect_true(is_string($contact_css) && preg_match('/\.codepty-contact__alternatives\s*\{[^}]*display:\s*none;/s', $contact_css), 'Las alternativas deben permanecer ocultas por defecto en escritorio.');
-expect_true(is_string($contact_css) && preg_match('/\.codepty-contact\.is-smartphone \.codepty-contact__alternatives\s*\{[^}]*display:\s*block;/s', $contact_css), 'Las alternativas solo deben revelarse con la clase de smartphone.');
-expect_true(is_string($contact_js) && strpos($contact_js, "contact.classList.add('is-smartphone')") !== false, 'JavaScript debe habilitar las alternativas tras detectar un smartphone.');
-
-define('CODEPTY_CONTACT_EMAIL', 'contacto@example.com');
 require __DIR__ . '/wp-stubs-contact.php';
+require dirname(__DIR__) . '/includes/class-formularios-pw-settings.php';
+require dirname(__DIR__) . '/includes/class-formularios-pw-contact-buttons.php';
 require dirname(__DIR__) . '/includes/class-formularios-pw-rate-limit.php';
 require dirname(__DIR__) . '/includes/interface-formularios-pw-antispam-provider.php';
 require dirname(__DIR__) . '/includes/class-formularios-pw-altcha.php';
 require dirname(__DIR__) . '/includes/class-formularios-pw-antispam.php';
 require dirname(__DIR__) . '/includes/class-formularios-pw-contact-form.php';
+$test_options['formularios_pw_settings'] = array('email' => 'contacto@example.com');
 $contact_form = new Formularios_PW_Contact_Form();
 $identifier_method = new ReflectionMethod(Formularios_PW_Contact_Form::class, 'generate_message_identifier');
 $identifier_method->setAccessible(true);
@@ -352,6 +293,7 @@ expect_true($test_mail['subject'] === '[Mi Web & Panamá] 4R5Y es tu clave para 
 expect_true(strpos($test_mail['body'], 'Tu clave de verificación es: 4R5Y') !== false, 'El cuerpo del correo de validación debe conservar la misma clave.');
 
 require __DIR__ . '/contact-flow.php';
+require __DIR__ . '/settings.php';
 
 // «Comprobar de nuevo» (update-core.php?force-check=1) debe ignorar la caché de la release.
 $test_denied_capabilities = array();

@@ -353,15 +353,32 @@
     border: 0 !important;
 }
 
+.codepty-contact__legend {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.codepty-contact__unavailable {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #f0c2c2;
+    border-radius: 12px;
+    background: #fdf3f3;
+    color: #8a1f1f;
+    line-height: 1.45;
+    text-align: center;
+}
+
 .codepty-contact__alternatives {
     margin-top: 18px;
     padding-top: 16px;
-    display: none;
     border-top: 1px solid #e3e8ef;
-}
-
-.codepty-contact.is-smartphone .codepty-contact__alternatives {
-    display: block;
 }
 
 .codepty-contact__alternatives-intro {
@@ -460,6 +477,43 @@
 
 .codepty-contact__alternative-icon--whatsapp {
     color: #25d366;
+}
+
+/* Escritorio (por defecto): números como texto. Smartphone: enlaces para llamar o abrir WhatsApp. */
+.codepty-contact .codepty-contact__alternatives-list--mobile,
+.codepty-contact.is-smartphone .codepty-contact__alternatives-list--desktop {
+    display: none;
+}
+
+.codepty-contact.is-smartphone .codepty-contact__alternatives-list--mobile {
+    display: grid;
+}
+
+.codepty-contact__alternative--text {
+    margin: 0;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 6px 9px;
+    font-weight: 400;
+}
+
+.codepty-contact__alternative--text:hover {
+    border-color: #d8e1ec;
+    background: #f8fafc;
+    color: #263650;
+}
+
+.codepty-contact__alternative--text a {
+    color: inherit;
+    font-weight: 700;
+}
+
+.codepty-contact__number {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    user-select: all;
+    -webkit-user-select: all;
+    cursor: text;
 }
 
 /* Evita una tarjeta anidada cuando el shortcode ocupa la tarjeta de la portada. */

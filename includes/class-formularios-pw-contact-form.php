@@ -112,6 +112,10 @@ final class Formularios_PW_Contact_Form
         ob_start();
         ?>
         <section id="<?php echo esc_attr($id); ?>" class="codepty-contact" aria-label="Formulario de contacto">
+            <?php echo self::render_legend(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+            <?php if (!$this->configured_recipient()) : ?>
+            <p class="codepty-contact__unavailable" role="status">El formulario de contacto no está disponible en este momento. Inténtalo más tarde<?php echo Formularios_PW_Contact_Buttons::resolve(Formularios_PW_Settings::get('phone'), Formularios_PW_Settings::get('whatsapp')) ? ' o usa las otras formas de contacto' : ''; ?>.</p>
+            <?php else : ?>
             <form class="codepty-contact__form" method="post">
                 <input type="hidden" name="submission_id" value="<?php echo esc_attr(wp_generate_uuid4()); ?>">
                 <input type="hidden" name="form_started" value="<?php echo esc_attr($this->form_started_token()); ?>">
@@ -176,6 +180,7 @@ final class Formularios_PW_Contact_Form
                     <button class="codepty-contact__submit codepty-contact__restart" type="button">Enviar otra consulta</button>
                 </div>
             </form>
+            <?php endif; ?>
             <?php echo Formularios_PW_Contact_Buttons::render(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
         </section>
         <?php
@@ -934,15 +939,13 @@ final class Formularios_PW_Contact_Form
     }
 
     /**
-     * configured_recipient - Devuelve el destinatario configurado cuando es válido.
+     * configured_recipient - Devuelve el email de Ajustes que recibe las consultas, si es válido.
      *
      * @return string Email sanitizado o cadena vacía.
      */
     private function configured_recipient(): string
     {
-        $recipient = sanitize_email((string) apply_filters('formularios_pw_contact_email', CODEPTY_CONTACT_EMAIL));
-
-        return is_email($recipient) ? $recipient : '';
+        return Formularios_PW_Settings::recipient();
     }
 
     /**
@@ -952,12 +955,42 @@ final class Formularios_PW_Contact_Form
      */
     public function render_configuration_notice(): void
     {
-        if ($this->configured_recipient() || !current_user_can('manage_options')) {
-            return;
+        Formularios_PW_Settings::render_missing_email_notice();
+    }
+
+    /**
+     * render_legend - Devuelve la leyenda configurada en Ajustes, o nada si no tiene texto.
+     *
+     * Es texto plano escapado; los colores y el tamaño ya se validaron al guardar y se
+     * vuelven a validar aquí antes de llegar al atributo `style`.
+     *
+     * @return string HTML seguro.
+     */
+    public static function render_legend(): string
+    {
+        $settings = Formularios_PW_Settings::all();
+        $text = trim($settings['legend_text']);
+        if ('' === $text) {
+            return '';
         }
-        echo '<div class="notice notice-error"><p>'
-            . esc_html__('Formularios CodePTY: define un email válido en CODEPTY_CONTACT_EMAIL para habilitar el formulario de contacto.', 'formularios-pw')
-            . '</p></div>';
+
+        $styles = array();
+        $background = (string) sanitize_hex_color($settings['legend_background']);
+        $color = (string) sanitize_hex_color($settings['legend_color']);
+        $size = (string) Formularios_PW_Settings::sanitize_size($settings['legend_size']);
+        if ('' !== $background) {
+            $styles[] = 'background-color:' . $background;
+        }
+        if ('' !== $color) {
+            $styles[] = 'color:' . $color;
+        }
+        if ('' !== $size) {
+            $styles[] = 'font-size:' . $size . 'rem';
+        }
+
+        $style = $styles ? ' style="' . esc_attr(implode(';', $styles)) . '"' : '';
+
+        return '<p class="codepty-contact__legend"' . $style . '>' . esc_html($text) . '</p>';
     }
 
     /**

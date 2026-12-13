@@ -170,3 +170,67 @@ function esc_html__($text, $domain = 'default')
     unset($domain);
     return $text;
 }
+
+// --- Stubs para los ajustes y para pintar el formulario ------------------------------------
+
+$test_settings_errors = array();
+
+function sanitize_hex_color($color)
+{
+    return preg_match('/^#([A-Fa-f0-9]{3}){1,2}$/', (string) $color) ? (string) $color : null;
+}
+
+function wp_strip_all_tags($text)
+{
+    return strip_tags((string) $text);
+}
+
+function add_settings_error($setting, $code, $message, $type = 'error')
+{
+    global $test_settings_errors;
+    unset($setting, $type);
+    $test_settings_errors[$code] = $message;
+}
+
+function wp_enqueue_style($handle)
+{
+    unset($handle);
+}
+
+function wp_enqueue_script($handle)
+{
+    unset($handle);
+}
+
+function did_action($hook)
+{
+    unset($hook);
+    return 0;
+}
+
+function wp_style_is($handle, $status = 'enqueued')
+{
+    unset($handle, $status);
+    return true;
+}
+
+function get_privacy_policy_url()
+{
+    return '';
+}
+
+function wp_nonce_field($action = -1, $name = '_wpnonce')
+{
+    unset($action);
+    echo '<input type="hidden" name="' . esc_attr($name) . '" value="valid">';
+}
+
+function wp_generate_uuid4()
+{
+    return '11111111-1111-4111-8111-111111111111';
+}
+
+function esc_textarea($text)
+{
+    return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+}
