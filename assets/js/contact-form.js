@@ -59,18 +59,6 @@
 
         var antispam = form.querySelector('[data-antispam]');
         var antispamWidget = antispam ? antispam.querySelector('altcha-widget') : null;
-        var antispamVerified = !antispamWidget;
-        var sending = false;
-
-        /**
-         * syncStartButton - Activa «Enviar consulta» solo con ALTCHA verificado y sin envío en curso.
-         *
-         * @return {void}
-         */
-        function syncStartButton() {
-            startButton.disabled = sending || !antispamVerified;
-            startButton.classList.toggle('is-awaiting-verification', !antispamVerified);
-        }
 
         /**
          * reverifyAntispam - Repite la verificación de ALTCHA en segundo plano con un reto nuevo.
@@ -88,18 +76,16 @@
         }
 
         /**
-         * showAntispamState - Aplica la vista que corresponde al estado de ALTCHA.
+         * showAntispamState - Marca la caja de ALTCHA según su estado y repite la verificación al caducar.
          *
-         * Vista 2 (verificado): botón activo. Vista 1 (cualquier otro estado): botón
-         * desactivado. Al caducar se vuelve a verificar automáticamente.
+         * El botón «Enviar consulta» no depende de ALTCHA: al enviar, el servidor decide entre
+         * el envío directo (ALTCHA válido) y la clave por email (cualquier otro caso).
          *
          * @param {string} state Estado del widget: unverified, verifying, verified, expired o error.
          * @return {void}
          */
         function showAntispamState(state) {
-            antispamVerified = state === 'verified';
-            antispam.classList.toggle('is-verified', antispamVerified);
-            syncStartButton();
+            antispam.classList.toggle('is-verified', state === 'verified');
             if (state === 'expired') {
                 reverifyAntispam();
             }
@@ -304,7 +290,6 @@
          * @return {Promise<void>} Operación que termina al mostrar éxito, verificación o error.
          */
         function startContact() {
-            sending = true;
             setBusy(startButton, true, 'Enviando…', 'Enviar consulta');
             setInitialError('');
             return waitForAntispam(4000).then(function () {
@@ -320,14 +305,32 @@
                 // La respuesta de ALTCHA es de un solo uso: se pide otra para el reintento.
                 reverifyAntispam();
             }).finally(function () {
-                sending = false;
                 setBusy(startButton, false, 'Enviando…', 'Enviar consulta');
-                syncStartButton();
             });
         }
 
+        /**
+         * reportFieldsValidity - Valida los campos de la consulta, sin la casilla de ALTCHA.
+         *
+         * ALTCHA marca su casilla como obligatoria; si no ha verificado, el navegador
+         * bloquearía el envío con su propio aviso. El botón no depende de ALTCHA: decide el servidor.
+         *
+         * @return {boolean} Indica si los campos son válidos (si no, muestra el aviso del primero).
+         */
+        function reportFieldsValidity() {
+            var fields = Array.prototype.slice.call(form.querySelectorAll('.codepty-contact__initial input[name], .codepty-contact__initial textarea[name]'));
+            var invalid = fields.find(function (field) {
+                return field.name && !field.closest('altcha-widget') && !field.checkValidity();
+            });
+            if (invalid) {
+                invalid.reportValidity();
+                return false;
+            }
+            return true;
+        }
+
         startButton.addEventListener('click', function () {
-            if (startButton.disabled || !form.reportValidity()) {
+            if (startButton.disabled || !reportFieldsValidity()) {
                 return;
             }
             startContact();

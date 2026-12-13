@@ -307,15 +307,6 @@
     opacity: 1;
 }
 
-/* Sin verificar ALTCHA: botón en gris y sin poder pulsarse. */
-.codepty-contact__start.is-awaiting-verification:disabled,
-.codepty-contact__start.is-awaiting-verification:disabled:hover {
-    background: #c5cbd3;
-    color: #f4f6f8;
-    box-shadow: none;
-    cursor: not-allowed;
-}
-
 .codepty-contact__submit.is-loading::before {
     width: 20px;
     height: 20px;

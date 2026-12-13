@@ -59,15 +59,16 @@ Las direcciones de email escritas dentro del mensaje no cuentan como enlaces.
   hash de su firma hasta que caduca).
 - El widget se resuelve solo mientras el visitante escribe (`auto="onload"`), sin logo ni
   pie, en español. ALTCHA necesita HTTPS (o `localhost`): sin contexto seguro no puede
-  verificar y el botón «Enviar consulta» no se activa.
+  verificar y el servidor pide la clave por email.
 - El widget tiene solo dos vistas: casilla desmarcada con «No soy un robot» (sin verificar,
   verificando, caducada o con error) y casilla marcada con «Verificado». No muestra ningún
   aviso más. Los textos son el diccionario propio `es-x-codepty` de ALTCHA, registrado en
   `assets/js/altcha-strings.js`; el resto se resuelve con clases CSS.
-- «Enviar consulta» está desactivado (en gris) hasta que ALTCHA verifica. Al caducar el
-  reto se repite la verificación en segundo plano. Si falla, el visitante puede marcar la
-  casilla para volver a intentarlo. Si la consulta falla al enviarse, se pide otra
-  verificación porque cada respuesta es de un solo uso.
+- «Enviar consulta» está siempre activo y no depende de ALTCHA. Al pulsarlo, si ALTCHA aún
+  no ha verificado, se le da hasta 4 segundos y se envía igualmente: el servidor decide entre
+  el envío directo (ALTCHA válido y sin señales sospechosas) y la clave por email (cualquier
+  otro caso). Al caducar el reto se repite la verificación en segundo plano. Si un envío
+  falla, se pide otra verificación porque cada respuesta es de un solo uso.
 
 La clave de firma se define en `wp-config.php` (mínimo 32 caracteres):
 

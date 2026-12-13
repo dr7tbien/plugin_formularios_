@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.8.3
+
+- «Enviar consulta» vuelve a estar siempre activo: ya no se pone gris ni depende de ALTCHA.
+  Con ALTCHA verificado la consulta se envía directamente; si ALTCHA falla o no termina en
+  4 segundos, se envía igualmente y el servidor pide la clave por email. Así nadie se queda
+  sin poder contactar si ALTCHA no funciona en su navegador.
+- La casilla de ALTCHA, que el widget marca como obligatoria, ya no bloquea el envío con el
+  aviso del navegador: solo se validan nombre, teléfono, email y mensaje.
+- La casilla mantiene sus dos vistas («No soy un robot» y «Verificado») y la reverificación
+  automática al caducar.
+
 ## 0.8.2
 
 - ALTCHA con solo dos vistas: casilla desmarcada con «No soy un robot» y casilla marcada con

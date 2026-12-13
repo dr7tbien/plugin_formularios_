@@ -21,10 +21,11 @@ expect_true((bool) preg_match('/\.codepty-contact__antispam \.altcha-checkbox\[d
 expect_true(strpos($contact_css, 'has-alert') === false && strpos($contact_js, 'es-x-codepty-expired') === false, 'No deben quedar restos del aviso rojo de la 0.8.1.');
 expect_true(strpos($contact_js, '.style.') === false, 'Sin estilos en línea.');
 
-// Botón «Enviar consulta»: desactivado y gris salvo con ALTCHA verificado.
-expect_true(strpos($contact_js, "antispamVerified = state === 'verified';") !== false && strpos($contact_js, 'startButton.disabled = sending || !antispamVerified;') !== false, 'El botón solo debe activarse en la vista «Verificado».');
-expect_true((bool) preg_match('/\.codepty-contact__start\.is-awaiting-verification:disabled[^{]*\{[^}]*background:[^}]*cursor:\s*not-allowed/s', $contact_css), 'El botón desactivado debe verse en gris y sin poder pulsarse.');
+// Botón «Enviar consulta»: no depende de ALTCHA; al enviar decide el servidor.
+expect_true(strpos($contact_js, 'antispamVerified') === false && strpos($contact_js, 'is-awaiting-verification') === false && strpos($contact_css, 'is-awaiting-verification') === false, 'El botón no debe desactivarse por el estado de ALTCHA.');
+expect_true(strpos($contact_js, 'return waitForAntispam(4000).then(function () {') !== false, 'Al enviar se espera brevemente a ALTCHA y se envía igualmente (el servidor decide).');
 expect_true(strpos($contact_js, "antispamWidget.addEventListener('statechange'") !== false, 'El JS debe seguir el estado de ALTCHA.');
+expect_true(strpos($contact_js, 'form.reportValidity()') === false && strpos($contact_js, "!field.closest('altcha-widget')") !== false, 'La casilla obligatoria de ALTCHA no debe bloquear el envío.');
 
 // Al caducar se repite la verificación en segundo plano.
 expect_true(strpos($contact_js, "if (state === 'expired') {\n                reverifyAntispam();") !== false && strpos($contact_js, 'antispamWidget.reset();') !== false && strpos($contact_js, 'antispamWidget.verify();') !== false, 'Al caducar debe volver a verificarse automáticamente.');
