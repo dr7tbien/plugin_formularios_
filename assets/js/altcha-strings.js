@@ -1,9 +1,10 @@
 /**
- * altcha-strings.js - Textos propios del widget ALTCHA para los estados caducado y error.
+ * altcha-strings.js - Textos del widget ALTCHA: solo «No soy un robot» y «Verificado».
  *
- * ALTCHA elige sus textos (strings) por idioma. Para que la propia casilla diga qué ha
- * pasado, se registran dos diccionarios basados en «es-es» que solo cambian la etiqueta;
- * contact-form.js cambia el idioma del widget a uno de ellos según su estado.
+ * ALTCHA elige sus textos (strings) por idioma. Se registra el diccionario «es-x-codepty»,
+ * basado en «es-es», para que el widget tenga solo dos vistas: casilla desmarcada con
+ * «No soy un robot» (sin verificar, verificando, caducada o error) y casilla marcada con
+ * «Verificado». Los avisos de caducidad y error quedan vacíos y su globo se oculta por CSS.
  */
 (function () {
     'use strict';
@@ -13,12 +14,14 @@
         return;
     }
 
-    var base = i18n.get('es-es') || {};
+    var notRobot = 'No soy un robot';
 
-    i18n.set('es-x-codepty-expired', Object.assign({}, base, {
-        label: 'Verificación caducada. Vuelve a pulsar la casilla'
-    }));
-    i18n.set('es-x-codepty-error', Object.assign({}, base, {
-        label: 'La verificación ha fallado. Vuelve a pulsar la casilla'
+    i18n.set('es-x-codepty', Object.assign({}, i18n.get('es-es') || {}, {
+        label: notRobot,
+        verifying: notRobot,
+        verificationRequired: notRobot,
+        verified: 'Verificado',
+        expired: '',
+        error: ''
     }));
 }());

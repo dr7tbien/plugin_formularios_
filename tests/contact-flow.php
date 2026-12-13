@@ -249,7 +249,7 @@ expect_true(strlen((string) get_option(Formularios_PW_Altcha::OPTION_KEY)) >= 32
 
 $widget = $altcha->render_field();
 expect_true(strpos($widget, '<altcha-widget') !== false && strpos($widget, 'name="antispam_payload"') !== false, 'El widget debe escribir su respuesta en el campo antispam común.');
-expect_true(strpos($widget, 'language="es-es"') !== false && strpos($widget, 'auto="onload"') !== false && strpos($widget, 'hideFooter') !== false, 'El widget debe estar en español, ser automático y discreto.');
+expect_true(strpos($widget, 'language="es-x-codepty"') !== false && strpos($widget, 'auto="onload"') !== false && strpos($widget, 'hideFooter') !== false, 'El widget debe estar en español, ser automático y discreto.');
 expect_true(strpos($widget, 'challenge="https://codepty.com/wp-admin/admin-ajax.php?action=formularios_pw_altcha_challenge"') !== false, 'El reto debe pedirse al propio sitio, sin CDN.');
 $module_tag = $altcha->filter_script_tag('<script type="text/javascript" src="x.js" id="formularios-pw-altcha-js"></script>', 'formularios-pw-altcha');
 expect_true(strpos($module_tag, 'type="module"') !== false && strpos($module_tag, 'text/javascript') === false, 'El widget debe cargarse como módulo.');

@@ -58,14 +58,16 @@ Las direcciones de email escritas dentro del mensaje no cuentan como enlaces.
 - Cada reto caduca a los 5 minutos y solo puede usarse una vez (se guarda temporalmente el
   hash de su firma hasta que caduca).
 - El widget se resuelve solo mientras el visitante escribe (`auto="onload"`), sin logo ni
-  pie, en español. ALTCHA necesita HTTPS: sin contexto seguro el widget falla y el servidor
-  pide la clave por email.
-- Si la verificación caduca o falla, el aviso aparece en la propia casilla, en rojo y con la
-  casilla desmarcada: «Verificación caducada. Vuelve a pulsar la casilla» o «La verificación
-  ha fallado. Vuelve a pulsar la casilla». La caja se marca con borde y fondo rojo suave
-  (clases `has-alert`, `is-expired` e `is-error`) y vuelve a su aspecto normal al
-  verificar. Los textos son diccionarios propios de ALTCHA registrados en
-  `assets/js/altcha-strings.js`.
+  pie, en español. ALTCHA necesita HTTPS (o `localhost`): sin contexto seguro no puede
+  verificar y el botón «Enviar consulta» no se activa.
+- El widget tiene solo dos vistas: casilla desmarcada con «No soy un robot» (sin verificar,
+  verificando, caducada o con error) y casilla marcada con «Verificado». No muestra ningún
+  aviso más. Los textos son el diccionario propio `es-x-codepty` de ALTCHA, registrado en
+  `assets/js/altcha-strings.js`; el resto se resuelve con clases CSS.
+- «Enviar consulta» está desactivado (en gris) hasta que ALTCHA verifica. Al caducar el
+  reto se repite la verificación en segundo plano. Si falla, el visitante puede marcar la
+  casilla para volver a intentarlo. Si la consulta falla al enviarse, se pide otra
+  verificación porque cada respuesta es de un solo uso.
 
 La clave de firma se define en `wp-config.php` (mínimo 32 caracteres):
 

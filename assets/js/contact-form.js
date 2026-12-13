@@ -59,28 +59,49 @@
 
         var antispam = form.querySelector('[data-antispam]');
         var antispamWidget = antispam ? antispam.querySelector('altcha-widget') : null;
-        var antispamAlertLanguages = {expired: 'es-x-codepty-expired', error: 'es-x-codepty-error'};
+        var antispamVerified = !antispamWidget;
+        var sending = false;
 
         /**
-         * showAntispamState - Marca la caja de ALTCHA si la verificación ha caducado o fallado.
+         * syncStartButton - Activa «Enviar consulta» solo con ALTCHA verificado y sin envío en curso.
          *
-         * El aviso se muestra en la etiqueta de la propia casilla (textos de altcha-strings.js)
-         * y la caja se resalta con clases CSS. Al volver a verificar recupera su aspecto normal.
+         * @return {void}
+         */
+        function syncStartButton() {
+            startButton.disabled = sending || !antispamVerified;
+            startButton.classList.toggle('is-awaiting-verification', !antispamVerified);
+        }
+
+        /**
+         * reverifyAntispam - Repite la verificación de ALTCHA en segundo plano con un reto nuevo.
+         *
+         * @return {void}
+         */
+        function reverifyAntispam() {
+            if (!antispamWidget || typeof antispamWidget.reset !== 'function' || typeof antispamWidget.verify !== 'function') return;
+            try {
+                antispamWidget.reset();
+                antispamWidget.verify();
+            } catch (error) {
+                // Sigue en la vista «No soy un robot»: el visitante puede marcar la casilla.
+            }
+        }
+
+        /**
+         * showAntispamState - Aplica la vista que corresponde al estado de ALTCHA.
+         *
+         * Vista 2 (verificado): botón activo. Vista 1 (cualquier otro estado): botón
+         * desactivado. Al caducar se vuelve a verificar automáticamente.
          *
          * @param {string} state Estado del widget: unverified, verifying, verified, expired o error.
          * @return {void}
          */
         function showAntispamState(state) {
-            var alertLanguage = antispamAlertLanguages[state] || '';
-            antispam.classList.toggle('is-expired', state === 'expired');
-            antispam.classList.toggle('is-error', state === 'error');
-            antispam.classList.toggle('has-alert', alertLanguage !== '');
-
-            if (typeof antispamWidget.configure !== 'function') return;
-            try {
-                antispamWidget.configure({language: alertLanguage || 'es-es'});
-            } catch (error) {
-                // Si ALTCHA cambia su API se mantiene su aviso por defecto.
+            antispamVerified = state === 'verified';
+            antispam.classList.toggle('is-verified', antispamVerified);
+            syncStartButton();
+            if (state === 'expired') {
+                reverifyAntispam();
             }
         }
 
@@ -88,6 +109,8 @@
             antispamWidget.addEventListener('statechange', function (event) {
                 showAntispamState(event.detail && event.detail.state ? event.detail.state : '');
             });
+            // Formularios de paneles: el widget puede haberse verificado antes de llegar aquí.
+            showAntispamState(typeof antispamWidget.getState === 'function' ? antispamWidget.getState() : '');
         }
 
         /**
@@ -281,6 +304,7 @@
          * @return {Promise<void>} Operación que termina al mostrar éxito, verificación o error.
          */
         function startContact() {
+            sending = true;
             setBusy(startButton, true, 'Enviando…', 'Enviar consulta');
             setInitialError('');
             return waitForAntispam(4000).then(function () {
@@ -293,13 +317,17 @@
                 showSuccess(data);
             }).catch(function (error) {
                 setInitialError(error.message);
+                // La respuesta de ALTCHA es de un solo uso: se pide otra para el reintento.
+                reverifyAntispam();
             }).finally(function () {
+                sending = false;
                 setBusy(startButton, false, 'Enviando…', 'Enviar consulta');
+                syncStartButton();
             });
         }
 
         startButton.addEventListener('click', function () {
-            if (!form.reportValidity()) {
+            if (startButton.disabled || !form.reportValidity()) {
                 return;
             }
             startContact();

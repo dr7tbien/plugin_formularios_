@@ -110,25 +110,18 @@
     display: block;
 }
 
-/* Caducada o con error: el aviso va en la propia casilla, sin el globo aparte de ALTCHA. */
-.codepty-contact__antispam .altcha-popover[data-variant="error"] {
+/* Solo dos vistas: «No soy un robot» (desmarcada) y «Verificado» (marcada). Sin globos de aviso. */
+.codepty-contact__antispam .altcha-popover {
     display: none !important;
 }
 
-.codepty-contact__antispam.has-alert altcha-widget {
-    --altcha-border-color: #d63638;
-    --altcha-color-base: #fdf0f0;
-    --altcha-color-base-content: #b32d2e;
+/* Mientras verifica, ALTCHA cambia la casilla por un spinner: se mantiene la casilla desmarcada. */
+.codepty-contact__antispam .altcha-checkbox[data-loading=true] input {
+    opacity: 1;
 }
 
-.codepty-contact__antispam.has-alert .altcha-main {
-    border-color: #d63638;
-    background-color: #fdf0f0;
-}
-
-.codepty-contact__antispam.has-alert .altcha-main label {
-    color: #b32d2e;
-    font-weight: 600;
+.codepty-contact__antispam .altcha-checkbox[data-loading=true] .altcha-checkbox-spinner {
+    display: none;
 }
 
 .codepty-contact__verification {
@@ -312,6 +305,15 @@
 .codepty-contact__submit:disabled {
     cursor: wait;
     opacity: 1;
+}
+
+/* Sin verificar ALTCHA: botón en gris y sin poder pulsarse. */
+.codepty-contact__start.is-awaiting-verification:disabled,
+.codepty-contact__start.is-awaiting-verification:disabled:hover {
+    background: #c5cbd3;
+    color: #f4f6f8;
+    box-shadow: none;
+    cursor: not-allowed;
 }
 
 .codepty-contact__submit.is-loading::before {

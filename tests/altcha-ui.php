@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Pruebas de la 0.8.1: aviso de ALTCHA en la propia casilla y lectura del campo oculto.
+ * Pruebas de ALTCHA en el formulario: dos vistas, botón condicionado y lectura del campo oculto.
  *
  * Se carga desde tests/run.php después de settings.php.
  */
@@ -10,16 +10,24 @@ $altcha_strings = (string) file_get_contents(dirname(__DIR__) . '/assets/js/altc
 $contact_js = (string) file_get_contents(dirname(__DIR__) . '/assets/js/contact-form.js');
 $contact_css = (string) file_get_contents(dirname(__DIR__) . '/assets/css/contact-form.css');
 
-// Textos de ALTCHA (strings) para la casilla.
-expect_true(strpos($altcha_strings, "i18n.set('es-x-codepty-expired'") !== false && strpos($altcha_strings, "label: 'Verificación caducada. Vuelve a pulsar la casilla'") !== false, 'Debe registrarse el texto de verificación caducada como etiqueta de ALTCHA.');
-expect_true(strpos($altcha_strings, "i18n.set('es-x-codepty-error'") !== false && strpos($altcha_strings, 'Vuelve a pulsar la casilla') !== false, 'El estado de error debe tener el mismo tratamiento.');
-expect_true(strpos($contact_js, "antispamWidget.addEventListener('statechange'") !== false && strpos($contact_js, "configure({language: alertLanguage || 'es-es'})") !== false, 'El JS debe cambiar los textos según el estado y volver a «es-es» al verificar.');
+// Solo dos vistas, con los textos (strings) de ALTCHA.
+expect_true(strpos($altcha_strings, "i18n.set('es-x-codepty'") !== false, 'Debe registrarse el diccionario propio de ALTCHA.');
+expect_true(strpos($altcha_strings, "var notRobot = 'No soy un robot';") !== false && preg_match('/label: notRobot,\s*verifying: notRobot,\s*verificationRequired: notRobot,\s*verified: \'Verificado\',\s*expired: \'\',\s*error: \'\'/', $altcha_strings), 'Solo debe haber «No soy un robot» y «Verificado»; caducidad y error sin texto.');
+expect_true(strpos((new Formularios_PW_Altcha())->render_field(), 'language="es-x-codepty"') !== false && strpos((new Formularios_PW_Altcha())->render_field(), 'auto="onload"') !== false, 'El widget debe usar el diccionario propio y verificarse al cargar.');
 
-// Sin aviso aparte y con clases, sin estilos en línea.
-expect_true((bool) preg_match('/\.codepty-contact__antispam \.altcha-popover\[data-variant="error"\]\s*\{[^}]*display:\s*none/s', $contact_css), 'No debe mostrarse el aviso aparte de ALTCHA.');
-expect_true((bool) preg_match('/\.codepty-contact__antispam\.has-alert \.altcha-main\s*\{[^}]*border-color:[^}]*background-color:/s', $contact_css), 'La caja caducada o con error debe tener borde y fondo rojos.');
-expect_true((bool) preg_match('/\.codepty-contact__antispam\.has-alert \.altcha-main label\s*\{[^}]*color:/s', $contact_css), 'El texto de la casilla debe ir en rojo.');
-expect_true(strpos($contact_js, "classList.toggle('has-alert'") !== false && strpos($contact_js, '.style.') === false, 'El estado debe marcarse con clases, sin estilos en línea.');
+// Sin avisos y con la casilla desmarcada mientras verifica; con clases, sin estilos en línea.
+expect_true((bool) preg_match('/\.codepty-contact__antispam \.altcha-popover\s*\{[^}]*display:\s*none/s', $contact_css), 'No debe mostrarse ningún globo de aviso de ALTCHA.');
+expect_true((bool) preg_match('/\.codepty-contact__antispam \.altcha-checkbox\[data-loading=true\] \.altcha-checkbox-spinner\s*\{[^}]*display:\s*none/s', $contact_css), 'Mientras verifica debe verse la casilla desmarcada, no el spinner.');
+expect_true(strpos($contact_css, 'has-alert') === false && strpos($contact_js, 'es-x-codepty-expired') === false, 'No deben quedar restos del aviso rojo de la 0.8.1.');
+expect_true(strpos($contact_js, '.style.') === false, 'Sin estilos en línea.');
+
+// Botón «Enviar consulta»: desactivado y gris salvo con ALTCHA verificado.
+expect_true(strpos($contact_js, "antispamVerified = state === 'verified';") !== false && strpos($contact_js, 'startButton.disabled = sending || !antispamVerified;') !== false, 'El botón solo debe activarse en la vista «Verificado».');
+expect_true((bool) preg_match('/\.codepty-contact__start\.is-awaiting-verification:disabled[^{]*\{[^}]*background:[^}]*cursor:\s*not-allowed/s', $contact_css), 'El botón desactivado debe verse en gris y sin poder pulsarse.');
+expect_true(strpos($contact_js, "antispamWidget.addEventListener('statechange'") !== false, 'El JS debe seguir el estado de ALTCHA.');
+
+// Al caducar se repite la verificación en segundo plano.
+expect_true(strpos($contact_js, "if (state === 'expired') {\n                reverifyAntispam();") !== false && strpos($contact_js, 'antispamWidget.reset();') !== false && strpos($contact_js, 'antispamWidget.verify();') !== false, 'Al caducar debe volver a verificarse automáticamente.');
 
 // El campo de ALTCHA se lee del input oculto, no del <altcha-widget> con el mismo name.
 expect_true(strpos($contact_js, "form.querySelector('input[name=\"' + formulariosPWContact.antispamField + '\"]')") !== false, 'La espera debe leer el campo oculto de ALTCHA.');

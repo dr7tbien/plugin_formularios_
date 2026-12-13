@@ -2,6 +2,18 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.8.2
+
+- ALTCHA con solo dos vistas: casilla desmarcada con «No soy un robot» y casilla marcada con
+  «Verificado». Se verifica solo al cargar el formulario. Sin verificar, verificando,
+  caducada o con error se ve siempre la primera vista, sin avisos rojos ni mensajes de error
+  (sustituye al aviso de la 0.8.1).
+- Al caducar, la verificación se repite automáticamente en segundo plano.
+- «Enviar consulta» está desactivado y en gris hasta que ALTCHA verifica.
+- Si un envío falla, se pide una verificación nueva para el reintento.
+- Textos con el diccionario propio de ALTCHA (`es-x-codepty`) y estilos con clases, sin
+  estilos en línea.
+
 ## 0.8.1
 
 - ALTCHA: si la verificación caduca o falla, el aviso ya no aparece aparte debajo de la

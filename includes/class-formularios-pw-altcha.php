@@ -98,7 +98,7 @@ final class Formularios_PW_Altcha implements Formularios_PW_Antispam_Provider
             . ' name="' . esc_attr(Formularios_PW_Antispam::RESPONSE_FIELD) . '"'
             . ' challenge="' . esc_url(admin_url('admin-ajax.php?action=' . self::CHALLENGE_ACTION)) . '"'
             . ' auto="onload"'
-            . ' language="es-es"'
+            . ' language="es-x-codepty"'
             . ' type="checkbox"'
             . " configuration='" . esc_attr((string) wp_json_encode($configuration)) . "'"
             . '></altcha-widget>'
