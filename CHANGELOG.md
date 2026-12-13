@@ -2,6 +2,18 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.9.0
+
+- Leyenda con el editor de WordPress (pestañas Visual y de código): negrita, cursiva,
+  enlace, listas y color de texto. Desaparecen los campos «Color de fondo», «Color del
+  texto» y «Tamaño del texto»; el fondo y el tamaño se ponen con HTML.
+- Al guardar, el HTML se conserva tal cual con `unfiltered_html`; sin ese permiso se limpia
+  con `wp_kses_post`. En el formulario se respetan párrafos y saltos de línea (`wpautop`).
+- El contenedor de la leyenda ya no impone fondo, color, tamaño, negrita ni centrado: manda
+  lo escrito en el editor. Vacía, no se muestra.
+- Migración automática: la leyenda de la 0.8.x (texto, colores y tamaño) se convierte una
+  vez en HTML equivalente, de modo que se ve igual que antes.
+
 ## 0.8.3
 
 - «Enviar consulta» vuelve a estar siempre activo: ya no se pone gris ni depende de ALTCHA.

@@ -109,47 +109,66 @@ expect_true(strpos($contact_js, "typeof window.gtag === 'function'") !== false &
 set_test_settings(array('email' => 'contacto@example.com'));
 expect_true(Formularios_PW_Contact_Form::render_legend() === '', 'Sin texto no debe haber leyenda.');
 expect_true(strpos(render_contact_form(), 'codepty-contact__legend') === false, 'El formulario sin texto de leyenda no debe incluirla.');
+set_test_settings(array('email' => 'contacto@example.com', 'legend_html' => " <p> </p>\n"));
+expect_true(Formularios_PW_Contact_Form::render_legend() === '', 'Una leyenda solo con etiquetas vacías no debe mostrarse.');
 
-set_test_settings(array('email' => 'contacto@example.com', 'legend_text' => 'La oferta del mes son 120$', 'legend_background' => '#ffcc00', 'legend_color' => '#1a1a1a', 'legend_size' => '1.25'));
+set_test_settings(array('email' => 'contacto@example.com', 'legend_html' => 'La oferta del <strong>mes</strong>'));
 $legend = Formularios_PW_Contact_Form::render_legend();
-expect_true($legend === '<p class="codepty-contact__legend" style="background-color:#ffcc00;color:#1a1a1a;font-size:1.25rem">La oferta del mes son 120$</p>', 'La leyenda debe llevar texto, colores y tamaño.');
+expect_true($legend === '<div class="codepty-contact__legend"><p>La oferta del <strong>mes</strong></p></div>', 'La leyenda debe mostrar el HTML del editor con párrafos (wpautop).');
 $form_html = render_contact_form();
 expect_true(strpos($form_html, 'codepty-contact__legend') !== false && strpos($form_html, 'codepty-contact__legend') < strpos($form_html, '<form'), 'La leyenda debe ir arriba del todo.');
 expect_true(strpos($form_html, 'codepty-contact__alternatives') === false, 'La leyenda no debe añadir botones.');
+expect_true(strpos($legend, 'style=') === false, 'El contenedor de la leyenda no debe llevar estilos propios.');
+expect_true(!preg_match('/\.codepty-contact__legend\s*\{[^}]*(background|color|font-size|font-weight|text-align)/s', $contact_css), 'El CSS no debe imponer fondo, color ni tamaño a la leyenda.');
 
-set_test_settings(array('email' => 'contacto@example.com', 'legend_text' => '<script>x</script>Oferta', 'legend_background' => 'red;position:fixed', 'legend_size' => '9'));
-$legend = Formularios_PW_Contact_Form::render_legend();
-expect_true(strpos($legend, '<script>') === false && strpos($legend, 'style=') === false, 'La leyenda debe escapar el texto y descartar estilos no válidos.');
+// Migración desde la leyenda de la 0.8.x.
+set_test_settings(array('email' => 'contacto@example.com', 'legend_text' => 'Todos tus servicios web por $200', 'legend_background' => '#d71920', 'legend_color' => '#ffffff', 'legend_size' => ''));
+Formularios_PW_Settings::migrate_legend();
+$stored = $test_options[Formularios_PW_Settings::OPTION];
+expect_true(!isset($stored['legend_text']) && !isset($stored['legend_background']) && !isset($stored['legend_color']) && !isset($stored['legend_size']), 'La migración debe borrar las claves antiguas.');
+expect_true($stored['email'] === 'contacto@example.com', 'La migración debe conservar el resto de ajustes.');
+expect_true(strpos($stored['legend_html'], 'background-color:#d71920;color:#ffffff') !== false && strpos($stored['legend_html'], '>Todos tus servicios web por $200</p>') !== false, 'La migración debe generar HTML con el texto y los colores.');
+expect_true(strpos($stored['legend_html'], 'text-align:center') !== false && strpos($stored['legend_html'], 'font-weight:700') !== false, 'La migración debe conservar el aspecto (centrado y negrita).');
+Formularios_PW_Settings::migrate_legend();
+expect_true($test_options[Formularios_PW_Settings::OPTION] === $stored, 'La migración solo debe hacerse una vez.');
 
-set_test_settings(array('email' => 'contacto@example.com', 'legend_text' => 'Solo texto'));
-expect_true(Formularios_PW_Contact_Form::render_legend() === '<p class="codepty-contact__legend">Solo texto</p>', 'Sin estilos no debe añadirse el atributo style.');
+set_test_settings(array('legend_text' => '<b>x</b>', 'legend_size' => '1.5', 'legend_color' => 'azul'));
+Formularios_PW_Settings::migrate_legend();
+$stored = $test_options[Formularios_PW_Settings::OPTION];
+expect_true(strpos($stored['legend_html'], '&lt;b&gt;x&lt;/b&gt;') !== false && strpos($stored['legend_html'], 'font-size:1.5rem') !== false && strpos($stored['legend_html'], 'azul') === false, 'La migración debe escapar el texto y descartar colores no válidos.');
+
+set_test_settings(array('legend_text' => '', 'legend_background' => '#fff'));
+Formularios_PW_Settings::migrate_legend();
+expect_true($test_options[Formularios_PW_Settings::OPTION] === array('legend_html' => ''), 'Una leyenda antigua vacía debe migrar a vacía.');
 
 // --- Saneado de los ajustes -------------------------------------------------------------------
 
 set_test_settings(array());
 $test_settings_errors = array();
+$test_denied_capabilities = array();
 $clean = Formularios_PW_Settings::sanitize(array(
     'email' => ' contacto@example.com ',
     'whatsapp' => "  +507 6672-6470\n",
     'phone' => '  (507) 6123 4567 ',
-    'legend_text' => ' Oferta <b>120$</b> ',
+    'legend_html' => ' <p style="background:#d71920">Oferta</p><script>x</script> ',
     'legend_background' => '#FFCC00',
-    'legend_color' => 'azul',
-    'legend_size' => '1,5',
     'otra' => 'x',
 ));
 expect_true($clean['email'] === 'contacto@example.com', 'El email debe guardarse saneado.');
 expect_true($clean['whatsapp'] === '+507 6672-6470' && $clean['phone'] === '(507) 6123 4567', 'Los números solo deben recortarse, sin reinterpretarlos.');
-expect_true($clean['legend_text'] === 'Oferta 120$', 'La leyenda debe guardarse como texto plano.');
-expect_true($clean['legend_background'] === '#FFCC00' && $clean['legend_color'] === '', 'Solo deben guardarse colores hexadecimales válidos.');
-expect_true($clean['legend_size'] === '1.5', 'El tamaño debe admitir coma decimal.');
-expect_true(!isset($clean['otra']) && !$test_settings_errors, 'Solo deben guardarse claves conocidas y sin errores.');
+expect_true($clean['legend_html'] === '<p style="background:#d71920">Oferta</p><script>x</script>', 'Con unfiltered_html la leyenda debe guardarse tal cual.');
+expect_true(array_keys($clean) === array('email', 'whatsapp', 'phone', 'legend_html') && !$test_settings_errors, 'Solo deben guardarse claves conocidas y sin errores.');
 
-set_test_settings(array('email' => 'bueno@example.com', 'phone' => '+507 1', 'legend_size' => '1'));
+$test_denied_capabilities = array('unfiltered_html');
+$clean = Formularios_PW_Settings::sanitize(array('legend_html' => '<p>Oferta</p><script>x</script>'));
+expect_true($clean['legend_html'] === '<p>Oferta</p>', 'Sin unfiltered_html la leyenda debe limpiarse con wp_kses_post.');
+$test_denied_capabilities = array();
+
+set_test_settings(array('email' => 'bueno@example.com', 'phone' => '+507 1'));
 $test_settings_errors = array();
-$clean = Formularios_PW_Settings::sanitize(array('email' => 'no-es-email', 'phone' => 'sin dígitos', 'whatsapp' => '', 'legend_size' => '7'));
-expect_true($clean['email'] === 'bueno@example.com' && $clean['phone'] === '+507 1' && $clean['legend_size'] === '1', 'Un valor no válido debe conservar el anterior.');
-expect_true(count($test_settings_errors) === 3, 'Cada valor no válido debe avisar al administrador.');
+$clean = Formularios_PW_Settings::sanitize(array('email' => 'no-es-email', 'phone' => 'sin dígitos', 'whatsapp' => ''));
+expect_true($clean['email'] === 'bueno@example.com' && $clean['phone'] === '+507 1', 'Un valor no válido debe conservar el anterior.');
+expect_true(count($test_settings_errors) === 2, 'Cada valor no válido debe avisar al administrador.');
 
 $clean = Formularios_PW_Settings::sanitize('basura');
 expect_true($clean['email'] === 'bueno@example.com' && $clean['whatsapp'] === '', 'Una entrada que no es un array no debe romper los ajustes.');

@@ -38,19 +38,24 @@ final class Formularios_PW_Settings
     public const MAX_NUMBER_LENGTH = 40;
 
     /**
-     * MAX_LEGEND_LENGTH - Longitud máxima del texto de la leyenda.
+     * MIN_LEGEND_SIZE - Tamaño mínimo en rem de la leyenda antigua (migración).
      */
-    public const MAX_LEGEND_LENGTH = 300;
+    private const MIN_LEGEND_SIZE = 0.5;
 
     /**
-     * MIN_LEGEND_SIZE - Tamaño mínimo de la leyenda en rem.
+     * MAX_LEGEND_SIZE - Tamaño máximo en rem de la leyenda antigua (migración).
      */
-    public const MIN_LEGEND_SIZE = 0.5;
+    private const MAX_LEGEND_SIZE = 3.0;
 
     /**
-     * MAX_LEGEND_SIZE - Tamaño máximo de la leyenda en rem.
+     * EDITOR_ID - Identificador del editor de la leyenda (solo minúsculas y guiones bajos).
      */
-    public const MAX_LEGEND_SIZE = 3.0;
+    private const EDITOR_ID = 'formularios_pw_legend';
+
+    /**
+     * OLD_LEGEND_KEYS - Claves de la leyenda de la 0.8.x anteriores al editor.
+     */
+    private const OLD_LEGEND_KEYS = array('legend_text', 'legend_background', 'legend_color', 'legend_size');
 
     /**
      * OLD_CONSTANTS - Constantes de wp-config.php que el plugin ya no usa desde la 0.8.0.
@@ -71,10 +76,7 @@ final class Formularios_PW_Settings
         'email',
         'whatsapp',
         'phone',
-        'legend_text',
-        'legend_background',
-        'legend_color',
-        'legend_size',
+        'legend_html',
     );
 
     /**
@@ -86,9 +88,68 @@ final class Formularios_PW_Settings
     {
         add_action('admin_menu', array(__CLASS__, 'add_page'));
         add_action('admin_init', array(__CLASS__, 'register_setting'));
-        add_action('admin_enqueue_scripts', array(__CLASS__, 'enqueue_assets'));
         add_action('admin_notices', array(__CLASS__, 'render_old_constants_notice'));
         add_filter('plugin_action_links_' . FORMULARIOS_PW_BASENAME, array(__CLASS__, 'action_links'));
+        self::migrate_legend();
+    }
+
+    /**
+     * migrate_legend - Convierte una sola vez la leyenda antigua (texto, colores y tamaño) en HTML.
+     *
+     * El HTML reproduce el aspecto que tenía la leyenda, para que se vea igual que antes.
+     *
+     * @return void
+     */
+    public static function migrate_legend(): void
+    {
+        $stored = get_option(self::OPTION, array());
+        if (!is_array($stored) || !array_intersect(self::OLD_LEGEND_KEYS, array_keys($stored))) {
+            return;
+        }
+
+        $old = array();
+        foreach (self::OLD_LEGEND_KEYS as $key) {
+            $old[$key] = isset($stored[$key]) && is_scalar($stored[$key]) ? trim((string) $stored[$key]) : '';
+            unset($stored[$key]);
+        }
+
+        if (!isset($stored['legend_html']) || '' === trim((string) $stored['legend_html'])) {
+            $stored['legend_html'] = self::legacy_legend_html($old['legend_text'], $old['legend_background'], $old['legend_color'], $old['legend_size']);
+        }
+
+        update_option(self::OPTION, $stored);
+    }
+
+    /**
+     * legacy_legend_html - Genera el HTML equivalente a una leyenda de la 0.8.x.
+     *
+     * @param string $text Texto plano.
+     * @param string $background Color de fondo hexadecimal o vacío.
+     * @param string $color Color del texto hexadecimal o vacío.
+     * @param string $size Tamaño en rem o vacío.
+     * @return string HTML de la leyenda o cadena vacía si no había texto.
+     */
+    public static function legacy_legend_html(string $text, string $background, string $color, string $size): string
+    {
+        if ('' === $text) {
+            return '';
+        }
+
+        $styles = array('margin:0', 'padding:10px 14px', 'border-radius:12px', 'font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif', 'font-weight:700', 'line-height:1.35', 'text-align:center');
+        $background = (string) sanitize_hex_color($background);
+        $color = (string) sanitize_hex_color($color);
+        $size = (string) self::sanitize_size($size);
+        if ('' !== $background) {
+            $styles[] = 'background-color:' . $background;
+        }
+        if ('' !== $color) {
+            $styles[] = 'color:' . $color;
+        }
+        if ('' !== $size) {
+            $styles[] = 'font-size:' . $size . 'rem';
+        }
+
+        return '<p style="' . esc_attr(implode(';', $styles)) . '">' . esc_html($text) . '</p>';
     }
 
     /**
@@ -205,23 +266,6 @@ final class Formularios_PW_Settings
     }
 
     /**
-     * enqueue_assets - Carga el selector de color de WordPress solo en la pantalla de ajustes.
-     *
-     * @param string $hook_suffix Pantalla actual del panel.
-     * @return void
-     */
-    public static function enqueue_assets(string $hook_suffix): void
-    {
-        if ('settings_page_' . self::PAGE !== $hook_suffix) {
-            return;
-        }
-
-        wp_enqueue_style('wp-color-picker');
-        wp_enqueue_script('wp-color-picker');
-        wp_add_inline_script('wp-color-picker', 'jQuery(function ($) { $(".formularios-pw-color").wpColorPicker(); });');
-    }
-
-    /**
      * sanitize - Sanea lo enviado desde la pantalla de ajustes.
      *
      * Los números solo se recortan: el plugin no los modifica ni interpreta.
@@ -257,16 +301,9 @@ final class Formularios_PW_Settings
             $clean[$key] = $number;
         }
 
-        $clean['legend_text'] = self::limit_length(sanitize_text_field((string) ($input['legend_text'] ?? '')), self::MAX_LEGEND_LENGTH);
-        $clean['legend_background'] = (string) sanitize_hex_color((string) ($input['legend_background'] ?? ''));
-        $clean['legend_color'] = (string) sanitize_hex_color((string) ($input['legend_color'] ?? ''));
-
-        $size = self::sanitize_size((string) ($input['legend_size'] ?? ''));
-        if (null === $size) {
-            self::settings_error('legend_size', sprintf('El tamaño de la leyenda debe estar entre %s y %s rem; no se ha guardado.', self::format_size(self::MIN_LEGEND_SIZE), self::format_size(self::MAX_LEGEND_SIZE)));
-            $size = $previous['legend_size'];
-        }
-        $clean['legend_size'] = $size;
+        // Con unfiltered_html el HTML se guarda tal cual; sin ese permiso se limpia.
+        $legend = trim((string) ($input['legend_html'] ?? ''));
+        $clean['legend_html'] = current_user_can('unfiltered_html') ? $legend : wp_kses_post($legend);
 
         return $clean;
     }
@@ -292,7 +329,7 @@ final class Formularios_PW_Settings
     }
 
     /**
-     * sanitize_size - Valida el tamaño de la leyenda en rem.
+     * sanitize_size - Valida el tamaño de la leyenda antigua en rem (solo para migrarla).
      *
      * @param string $raw Valor escrito (admite coma decimal).
      * @return string|null Tamaño normalizado, cadena vacía o null si está fuera de rango.
@@ -366,31 +403,26 @@ final class Formularios_PW_Settings
                 </table>
 
                 <h2>Leyenda</h2>
-                <p>Texto destacado encima del formulario, por ejemplo una oferta. Vacío: no se muestra.</p>
-                <table class="form-table" role="presentation">
-                    <tr>
-                        <th scope="row"><label for="formularios-pw-legend-text">Texto</label></th>
-                        <td>
-                            <input id="formularios-pw-legend-text" class="large-text" type="text" name="<?php echo esc_attr($name); ?>[legend_text]" value="<?php echo esc_attr($settings['legend_text']); ?>" maxlength="<?php echo esc_attr((string) self::MAX_LEGEND_LENGTH); ?>">
-                            <p class="description">Texto sin formato.</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="formularios-pw-legend-background">Color de fondo</label></th>
-                        <td><input id="formularios-pw-legend-background" class="formularios-pw-color" type="text" name="<?php echo esc_attr($name); ?>[legend_background]" value="<?php echo esc_attr($settings['legend_background']); ?>"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="formularios-pw-legend-color">Color del texto</label></th>
-                        <td><input id="formularios-pw-legend-color" class="formularios-pw-color" type="text" name="<?php echo esc_attr($name); ?>[legend_color]" value="<?php echo esc_attr($settings['legend_color']); ?>"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="formularios-pw-legend-size">Tamaño del texto (rem)</label></th>
-                        <td>
-                            <input id="formularios-pw-legend-size" class="small-text" type="number" name="<?php echo esc_attr($name); ?>[legend_size]" value="<?php echo esc_attr($settings['legend_size']); ?>" min="<?php echo esc_attr(self::format_size(self::MIN_LEGEND_SIZE)); ?>" max="<?php echo esc_attr(self::format_size(self::MAX_LEGEND_SIZE)); ?>" step="0.05">
-                            <p class="description">Entre <?php echo esc_html(self::format_size(self::MIN_LEGEND_SIZE)); ?> y <?php echo esc_html(self::format_size(self::MAX_LEGEND_SIZE)); ?>. Vacío: tamaño normal. La leyenda usa la fuente del sistema.</p>
-                        </td>
-                    </tr>
-                </table>
+                <p>Texto destacado encima del formulario, por ejemplo una oferta. Vacía: no se muestra.</p>
+                <?php
+                wp_editor(
+                    $settings['legend_html'],
+                    self::EDITOR_ID,
+                    array(
+                        'textarea_name' => $name . '[legend_html]',
+                        'textarea_rows' => 6,
+                        'media_buttons' => false,
+                        'teeny' => false,
+                        'wpautop' => true,
+                        'tinymce' => array(
+                            'toolbar1' => 'bold,italic,link,unlink,bullist,numlist,forecolor,undo,redo',
+                            'toolbar2' => '',
+                        ),
+                        'quicktags' => array('buttons' => 'strong,em,link,ul,ol,li,close'),
+                    )
+                );
+                ?>
+                <p class="description">El fondo, el tamaño y la alineación se ajustan con HTML en la pestaña de código («Texto» o «Código»), por ejemplo <code>&lt;p style="background:#d71920;color:#fff;font-size:1.25rem"&gt;…&lt;/p&gt;</code>.</p>
 
                 <?php submit_button(); ?>
             </form>

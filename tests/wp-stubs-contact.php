@@ -180,6 +180,11 @@ function sanitize_hex_color($color)
     return preg_match('/^#([A-Fa-f0-9]{3}){1,2}$/', (string) $color) ? (string) $color : null;
 }
 
+function wp_kses_post($text)
+{
+    return (string) preg_replace('#<script\b[^>]*>.*?</script>#is', '', (string) $text);
+}
+
 function wp_strip_all_tags($text)
 {
     return strip_tags((string) $text);

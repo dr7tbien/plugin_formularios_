@@ -959,38 +959,22 @@ final class Formularios_PW_Contact_Form
     }
 
     /**
-     * render_legend - Devuelve la leyenda configurada en Ajustes, o nada si no tiene texto.
+     * render_legend - Devuelve la leyenda configurada en Ajustes, o nada si está vacía.
      *
-     * Es texto plano escapado; los colores y el tamaño ya se validaron al guardar y se
-     * vuelven a validar aquí antes de llegar al atributo `style`.
+     * El HTML ya se validó al guardarlo (tal cual con `unfiltered_html`, con `wp_kses_post` sin
+     * ese permiso). `wpautop` respeta los párrafos y saltos de línea del editor. El contenedor
+     * no impone fondo, color ni tamaño.
      *
-     * @return string HTML seguro.
+     * @return string HTML de la leyenda.
      */
     public static function render_legend(): string
     {
-        $settings = Formularios_PW_Settings::all();
-        $text = trim($settings['legend_text']);
-        if ('' === $text) {
+        $html = trim(Formularios_PW_Settings::get('legend_html'));
+        if ('' === trim(wp_strip_all_tags($html)) && !preg_match('/<(img|svg|video|iframe)\b/i', $html)) {
             return '';
         }
 
-        $styles = array();
-        $background = (string) sanitize_hex_color($settings['legend_background']);
-        $color = (string) sanitize_hex_color($settings['legend_color']);
-        $size = (string) Formularios_PW_Settings::sanitize_size($settings['legend_size']);
-        if ('' !== $background) {
-            $styles[] = 'background-color:' . $background;
-        }
-        if ('' !== $color) {
-            $styles[] = 'color:' . $color;
-        }
-        if ('' !== $size) {
-            $styles[] = 'font-size:' . $size . 'rem';
-        }
-
-        $style = $styles ? ' style="' . esc_attr(implode(';', $styles)) . '"' : '';
-
-        return '<p class="codepty-contact__legend"' . $style . '>' . esc_html($text) . '</p>';
+        return '<div class="codepty-contact__legend">' . wpautop($html) . '</div>';
     }
 
     /**

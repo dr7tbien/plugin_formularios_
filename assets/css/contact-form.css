@@ -369,13 +369,15 @@
 
 .codepty-contact__legend {
     margin: 0 0 14px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    font-weight: 700;
-    line-height: 1.35;
-    text-align: center;
     overflow-wrap: anywhere;
+}
+
+.codepty-contact__legend > :first-child {
+    margin-top: 0;
+}
+
+.codepty-contact__legend > :last-child {
+    margin-bottom: 0;
 }
 
 .codepty-contact__unavailable {

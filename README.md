@@ -157,9 +157,12 @@ La pantalla empieza vacía: no hay valores por defecto ni se copian las antiguas
 | Email que recibe las consultas | Privado, no se muestra en la web. Obligatorio para que el formulario funcione. |
 | Número de WhatsApp | Botón de WhatsApp. Vacío: sin botón. |
 | Número de teléfono | Botón de llamada. Vacío: sin botón. |
-| Leyenda: texto | Texto plano destacado arriba del todo (por ejemplo, «La oferta del mes son 120$»). Vacío: sin leyenda. |
-| Leyenda: color de fondo y del texto | Colores hexadecimales (selector de color de WordPress). Vacío: sin color propio. |
-| Leyenda: tamaño | En rem, entre 0.5 y 3. Vacío: tamaño normal. La leyenda usa la fuente del sistema. |
+| Leyenda | Editor de WordPress (pestañas Visual y de código) con negrita, cursiva, enlace, listas y color de texto. El fondo, el tamaño y la alineación se ponen con HTML en la pestaña de código. Se muestra arriba del todo, con sus párrafos y saltos de línea; vacía: sin leyenda. |
+
+La leyenda se guarda tal cual si quien guarda tiene `unfiltered_html` (administradores en un
+sitio normal); si no, se limpia con `wp_kses_post`. Su contenedor no impone fondo, color ni
+tamaño. Al actualizar desde la 0.8.x, la leyenda antigua (texto, colores y tamaño) se
+convierte una sola vez en HTML equivalente, para que se vea igual.
 
 Si un valor no es válido no se guarda: se conserva el anterior y se muestra un aviso.
 
@@ -348,7 +351,7 @@ php tests/run.php
 Cubren el actualizador (ausencia de releases, versiones igual/inferior/superior, drafts,
 prereleases, errores remotos, URL de descarga no autorizada, caché, limpieza y comprobación
 forzada con «Comprobar de nuevo»); en `tests/settings.php`, los ajustes (saneado, botones
-con números iguales, distintos, uno o ninguno, leyenda con y sin texto, falta de email y
+con números iguales, distintos, uno o ninguno, leyenda (HTML, vacía, migración y saneado con y sin `unfiltered_html`), falta de email y
 aviso de constantes antiguas) y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
 clave por email y rechazo), ALTCHA (uso único, caducidad, firma y solución alteradas, clave
 desde constante u opción), las señales antispam, los límites de longitud y el aviso de
@@ -392,10 +395,16 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 <!-- TREE:START -->
 ├── assets
 │   └── js
+│       ├── altcha-strings.js
 │       └── contact-form.js
-│           + initializeForms()
 │           + isSmartphone()
 │           │   # Detecta teléfonos sin clasificar tabletas como smartphones.
+│           + initializeForms()
+│           │   # Prepara los formularios y botones nuevos dentro de un contenedor.
+│           + reverifyAntispam()
+│           │   # Repite la verificación de ALTCHA en segundo plano con un reto nuevo.
+│           + showAntispamState()
+│           │   # Marca la caja de ALTCHA según su estado y repite la verificación al caducar.
 │           + setBusy()
 │           │   # Sincroniza el estado ocupado, el texto y la accesibilidad de un botón.
 │           + setInitialError()
@@ -412,33 +421,87 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │           │   # Sustituye el formulario inicial por la pantalla de la clave.
 │           + showSuccess()
 │           │   # Presenta la confirmación tras el procesamiento real del servidor.
-│           + sendCode()
-│           │   # Solicita por email una clave temporal para esta consulta.
+│           + waitForAntispam()
+│           │   # Espera brevemente a que el widget antispam deje su respuesta.
+│           + startContact()
+│           │   # Envía la consulta; el servidor la entrega o pide la clave por email.
+│           + reportFieldsValidity()
+│           │   # Valida los campos de la consulta, sin la casilla de ALTCHA.
 │           + submitAuthorized()
 │           │   # Envía la consulta después de que el servidor autorizó el email.
+│           + trackContact()
+│           │   # Envía a Google Analytics el evento `contact_click`, si GA está presente.
+│           + closestElement()
+│           │   # Devuelve el elemento más cercano que cumple el selector, partiendo de un nodo.
 ├── formularios_.php
 │   + autoload_formularios_pw_files()
 │   │   # Carga manualmente las clases base del plugin.
 ├── includes
+│   ├── class-formularios-pw-altcha.php
+│   │   + Formularios_PW_Altcha()
+│   │   │   # Proveedor ALTCHA autoalojado: genera y verifica retos en PHP.
+│   │   + id()
+│   │   │   # Devuelve el identificador del proveedor.
+│   │   + register()
+│   │   │   # Registra el endpoint público de retos y la carga como módulo del widget.
+│   │   + register_assets()
+│   │   │   # Declara el widget incluido en el plugin y su traducción española.
+│   │   + filter_script_tag()
+│   │   │   # Carga los scripts de ALTCHA como módulos ES.
+│   │   + render_field()
+│   │   │   # Genera un widget discreto que se resuelve mientras el visitante escribe.
+│   │   + handle_challenge()
+│   │   │   # Devuelve un reto nuevo en JSON aplicando un límite por IP.
+│   │   + create_challenge()
+│   │   │   # Crea y firma un reto PBKDF2/SHA-256 de un solo uso.
+│   │   + verify()
+│   │   │   # Valida firma, caducidad, solución y uso único del payload del widget.
+│   │   + canonical_parameters()
+│   │   │   # Valida tipos y ordena los parámetros firmados del reto.
+│   │   + sign()
+│   │   │   # Firma los parámetros canónicos igual que la librería oficial de ALTCHA.
+│   │   + lifetime()
+│   │   │   # Devuelve los segundos de validez del reto (filtro `formularios_pw_altcha_lifetime`).
+│   │   + cost()
+│   │   │   # Devuelve las iteraciones PBKDF2 que fijan la dificultad del reto.
+│   │   + hmac_key()
+│   │   │   # Obtiene la clave de firma desde wp-config.php o la genera y la guarda.
+│   ├── class-formularios-pw-antispam.php
+│   │   + Formularios_PW_Antispam()
+│   │   │   # Elige el proveedor antispam y decide si hace falta la clave por email.
+│   │   + provider()
+│   │   │   # Devuelve el proveedor antispam activo.
+│   │   + reset_provider()
+│   │   │   # Olvida el proveedor resuelto; útil en pruebas.
+│   │   + register()
+│   │   │   # Registra los endpoints del proveedor activo.
+│   │   + register_assets()
+│   │   │   # Declara los recursos del proveedor activo.
+│   │   + render_field()
+│   │   │   # Devuelve el widget del proveedor activo.
+│   │   + verify_request()
+│   │   │   # Verifica la respuesta antispam recibida por POST.
+│   │   + assess()
+│   │   │   # Decide si la consulta puede enviarse directamente o requiere clave por email.
+│   │   + has_link()
+│   │   │   # Detecta URLs, enlaces BBCode/HTML o dominios escritos sin protocolo.
+│   │   + has_suspicious_script()
+│   │   │   # Detecta alfabetos poco habituales en consultas en español.
+│   │   + has_spam_word()
+│   │   │   # Busca palabras o frases típicas de spam como términos completos.
+│   │   + default_scripts()
+│   │   │   # Devuelve los alfabetos Unicode que se consideran sospechosos.
+│   │   + default_spam_words()
+│   │   │   # Devuelve la lista base de palabras y frases típicas de spam.
 │   ├── class-formularios-pw-contact-buttons.php
 │   │   + Formularios_PW_Contact_Buttons()
-│   │   │   # Genera alternativas de contacto exclusivas para smartphones.
-│   │   + register()
-│   │   │   # Registra avisos administrativos para configuraciones incompletas.
+│   │   │   # Botones de teléfono y WhatsApp configurados en Ajustes.
 │   │   + render()
-│   │   │   # Devuelve los botones solicitados con enlaces seguros y accesibles.
-│   │   + render_admin_notice()
-│   │   │   # Avisa si un botón activo carece de un número válido.
-│   │   + configuration()
-│   │   │   # Lee constantes y construye la configuración efectiva.
-│   │   + resolve_configuration()
-│   │   │   # Resuelve de forma independiente las tres opciones solicitadas.
-│   │   + normalize_number()
-│   │   │   # Convierte un teléfono internacional a formato seguro.
-│   │   + constant_is_true()
-│   │   │   # Considera activada solo una constante booleana con valor true.
-│   │   + button_data()
-│   │   │   # Construye los datos comunes de un botón ya validado.
+│   │   │   # Devuelve los botones configurados en versión móvil y de escritorio.
+│   │   + resolve()
+│   │   │   # Decide qué botones mostrar a partir de los números guardados.
+│   │   + number_data()
+│   │   │   # Prepara un número para mostrarlo y enlazarlo sin reinterpretarlo.
 │   │   + phone_icon()
 │   │   │   # Devuelve el icono vectorial de teléfono.
 │   │   + whatsapp_icon()
@@ -454,16 +517,24 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │   │   │   # Genera una instancia accesible con estados inicial, verificación y éxito.
 │   │   + input()
 │   │   │   # Imprime un campo de texto común preservando valores devueltos tras un error.
+│   │   + handle_start()
+│   │   │   # Recibe la consulta y la envía directamente o pide la clave por email.
 │   │   + handle_submit()
 │   │   │   # Valida y entrega por email una consulta autorizada sin almacenarla.
+│   │   + deliver_contact()
+│   │   │   # Aplica los límites de envío y entrega la consulta al destinatario.
 │   │   + handle_send_code()
 │   │   │   # Genera y envía al visitante una clave temporal de cuatro caracteres.
+│   │   + issue_code()
+│   │   │   # Crea la clave temporal, la guarda como hash y la envía al visitante.
 │   │   + handle_invalidate_code()
 │   │   │   # Revoca clave y autorización al regresar para cambiar el email.
 │   │   + handle_verify_code()
 │   │   │   # Valida la clave y autoriza temporalmente la consulta y el email.
 │   │   + validate()
 │   │   │   # Comprueba los datos obligatorios del recorrido de email.
+│   │   + text_length()
+│   │   │   # Cuenta caracteres Unicode, no bytes.
 │   │   + posted_values()
 │   │   │   # Extrae y sanitiza los campos públicos recibidos por POST.
 │   │   + submit_failure()
@@ -488,8 +559,8 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │   │   │   # Confirma que UUID y email comparten autorización vigente.
 │   │   + form_started_token()
 │   │   │   # Firma la hora de renderizado para detectar envíos instantáneos.
-│   │   + is_valid_form_started_token()
-│   │   │   # Comprueba firma y antigüedad razonable del formulario.
+│   │   + form_age()
+│   │   │   # Comprueba la firma del formulario y devuelve los segundos transcurridos.
 │   │   + resolve_origin()
 │   │   │   # Valida y describe la página interna declarada por el navegador.
 │   │   + normalize_origin_url()
@@ -500,78 +571,210 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │   │   │   # Crea una referencia temporal aleatoria para el envío.
 │   │   + sanitize_subject_name()
 │   │   │   # Prepara un nombre Unicode seguro para una cabecera de correo.
+│   │   + site_name()
+│   │   │   # Devuelve el nombre de la web preparado para el asunto del correo.
+│   │   + sanitize_header_text()
+│   │   │   # Reduce un texto a una línea segura para una cabecera de correo.
 │   │   + configured_recipient()
-│   │   │   # Devuelve el destinatario configurado cuando es válido.
+│   │   │   # Devuelve el email de Ajustes que recibe las consultas, si es válido.
 │   │   + render_configuration_notice()
 │   │   │   # Avisa a administradores si falta el destinatario.
+│   │   + render_legend()
+│   │   │   # Devuelve la leyenda configurada en Ajustes, o nada si está vacía.
+│   │   + mail_transport_issue()
+│   │   │   # Describe el problema de DR Sendmail, si lo hay.
+│   │   + render_mail_transport_notice()
+│   │   │   # Avisa en el panel si DR Sendmail no está listo.
 │   ├── class-formularios-pw-plugin.php
 │   │   + Formularios_PW_Plugin()
 │   │   │   # Coordina el formulario público enviado exclusivamente por email.
 │   │   + instance()
 │   │   │   # Devuelve la instancia única del coordinador del plugin.
 │   │   + run()
-│   │   │   # Registra el formulario público y el actualizador desde GitHub.
+│   │   │   # Registra los ajustes, el formulario público, el antispam y el actualizador.
 │   ├── class-formularios-pw-rate-limit.php
 │   │   + Formularios_PW_Rate_Limit()
 │   │   │   # Aplica límites temporales para reducir abuso automatizado.
 │   │   + allow()
 │   │   │   # Evalúa si una clave supera el umbral dentro de una ventana temporal.
+│   │   + count()
+│   │   │   # Devuelve cuántas veces se registró una clave en su ventana vigente.
+│   │   + hit()
+│   │   │   # Registra un intento sin bloquear y devuelve el total acumulado.
 │   │   + fingerprint_from_request()
 │   │   │   # Construye huella de cliente a partir de IP y token hash.
-│   └── class-formularios-pw-updater.php
-│       + Formularios_PW_Updater()
-│       │   # Integra releases públicas de GitHub con el actualizador de WordPress.
+│   ├── class-formularios-pw-settings.php
+│   │   + Formularios_PW_Settings()
+│   │   │   # Pantalla «Ajustes > Formularios CodePTY» y lectura de la configuración.
+│   │   + register()
+│   │   │   # Engancha la página, la Settings API, el enlace «Ajustes» y los avisos.
+│   │   + migrate_legend()
+│   │   │   # Convierte una sola vez la leyenda antigua (texto, colores y tamaño) en HTML.
+│   │   + legacy_legend_html()
+│   │   │   # Genera el HTML equivalente a una leyenda de la 0.8.x.
+│   │   + all()
+│   │   │   # Devuelve todos los ajustes guardados, con cadena vacía en los que falten.
+│   │   + get()
+│   │   │   # Devuelve un ajuste concreto o cadena vacía.
+│   │   + recipient()
+│   │   │   # Devuelve el email que recibe las consultas, o cadena vacía si no es válido.
+│   │   + settings_url()
+│   │   │   # Devuelve la URL de la pantalla de ajustes.
+│   │   + old_constants()
+│   │   │   # Lista las constantes antiguas que siguen definidas en wp-config.php.
+│   │   + add_page()
+│   │   │   # Añade «Formularios CodePTY» al menú Ajustes.
+│   │   + register_setting()
+│   │   │   # Declara la opción en la Settings API con su saneado.
+│   │   + action_links()
+│   │   │   # Añade el enlace «Ajustes» junto a «Desactivar» en la lista de plugins.
+│   │   + sanitize()
+│   │   │   # Sanea lo enviado desde la pantalla de ajustes.
+│   │   + sanitize_number()
+│   │   │   # Quita etiquetas, saltos de línea y espacios de los extremos.
+│   │   + sanitize_size()
+│   │   │   # Valida el tamaño de la leyenda antigua en rem (solo para migrarla).
+│   │   + render_page()
+│   │   │   # Pinta la pantalla de ajustes.
+│   │   + render_old_constants_notice()
+│   │   │   # Avisa si wp-config.php conserva constantes que ya no se usan.
+│   │   + render_missing_email_notice()
+│   │   │   # Avisa si falta el email que recibe las consultas.
+│   │   + settings_error()
+│   │   │   # Registra un error de validación si la Settings API está disponible.
+│   │   + limit_length()
+│   │   │   # Recorta un texto a un número de caracteres Unicode.
+│   │   + format_size()
+│   │   │   # Formatea un tamaño en rem sin ceros sobrantes.
+│   ├── class-formularios-pw-updater.php
+│   │   + Formularios_PW_Updater()
+│   │   │   # Integra releases públicas de GitHub con el actualizador de WordPress.
+│   │   + register()
+│   │   │   # Conecta comprobación, información y limpieza de caché con WordPress.
+│   │   + handle_forced_check()
+│   │   │   # Hace que «Comprobar de nuevo» consulte GitHub de verdad.
+│   │   + filter_update()
+│   │   │   # Devuelve una actualización solo cuando la release estable es superior.
+│   │   + filter_plugin_information()
+│   │   │   # Muestra información básica de la release en WordPress.
+│   │   + clear_cache_after_upgrade()
+│   │   │   # Invalida la release guardada después de actualizar el plugin.
+│   │   + clear_release_cache()
+│   │   │   # Permite que una comprobación manual consulte nuevamente GitHub.
+│   │   + get_release()
+│   │   │   # Obtiene y almacena temporalmente la última release pública válida.
+│   │   + normalize_release()
+│   │   │   # Valida y reduce una respuesta remota a campos confiables.
+│   │   + is_allowed_package_url()
+│   │   │   # Limita descargas al ZIP esperado dentro del repositorio.
+│   │   + is_repository_url()
+│   │   │   # Comprueba que una URL informativa pertenece al repositorio público.
+│   │   + cache_failure()
+│   │   │   # Evita repetir inmediatamente una consulta fallida a GitHub.
+│   └── interface-formularios-pw-antispam-provider.php
+│       + id()
+│       │   # Devuelve el identificador corto del proveedor.
 │       + register()
-│       │   # Conecta comprobación, información y limpieza de caché con WordPress.
-│       + filter_update()
-│       │   # Devuelve una actualización solo cuando la release estable es superior.
-│       + filter_plugin_information()
-│       │   # Muestra información básica de la release en WordPress.
-│       + clear_cache_after_upgrade()
-│       │   # Invalida la release guardada después de actualizar el plugin.
-│       + clear_release_cache()
-│       │   # Permite que una comprobación manual consulte nuevamente GitHub.
-│       + get_release()
-│       │   # Obtiene y almacena temporalmente la última release pública válida.
-│       + normalize_release()
-│       │   # Valida y reduce una respuesta remota a campos confiables.
-│       + is_allowed_package_url()
-│       │   # Limita descargas al ZIP esperado dentro del repositorio.
-│       + is_repository_url()
-│       │   # Comprueba que una URL informativa pertenece al repositorio público.
-│       + cache_failure()
-│       │   # Evita repetir inmediatamente una consulta fallida a GitHub.
+│       │   # Registra endpoints y filtros propios del proveedor.
+│       + register_assets()
+│       │   # Declara los recursos del widget y devuelve sus handles.
+│       + render_field()
+│       │   # Genera el marcado del widget dentro del formulario.
+│       + verify()
+│       │   # Comprueba en el servidor la respuesta enviada por el widget.
 ├── tests
-│   └── run.php
-│       + WP_Error()
-│       + add_filter()
-│       + add_action()
-│       + get_site_transient()
-│       + set_site_transient()
-│       + delete_site_transient()
-│       + wp_remote_get()
-│       + is_wp_error()
-│       + wp_remote_retrieve_response_code()
-│       + wp_remote_retrieve_body()
-│       + sanitize_text_field()
-│       + sanitize_textarea_field()
-│       + sanitize_email()
-│       + is_email()
-│       + apply_filters()
-│       + wp_mail()
-│       + esc_url_raw()
-│       + wp_parse_url()
-│       + wpautop()
-│       + esc_html()
-│       + esc_attr()
-│       + esc_url()
-│       + test_release()
-│       + test_response()
-│       + reset_test_state()
-│       + expect_true()
+│   ├── altcha-ui.php
+│   ├── contact-flow.php
+│   │   + solve_altcha()
+│   │   │   # Resuelve un reto como lo haría el widget en el navegador.
+│   │   + test_uuid()
+│   │   │   # Genera un UUID v4 válido para cada envío de prueba.
+│   │   + test_form_token()
+│   │   │   # Firma una marca de inicio de formulario con la antigüedad indicada.
+│   │   + contact_post()
+│   │   │   # Construye un envío limpio con ALTCHA resuelto y aplica cambios.
+│   │   + run_handler()
+│   │   │   # Ejecuta un manejador AJAX con un `$_POST` limpio y captura su respuesta.
+│   │   + mails_to()
+│   │   │   # Filtra los correos simulados por destinatario.
+│   │   + DR_Sendmail_Config()
+│   │   + is_ready()
+│   ├── run.php
+│   │   + WP_Error()
+│   │   + add_filter()
+│   │   + add_action()
+│   │   + get_site_transient()
+│   │   + set_site_transient()
+│   │   + delete_site_transient()
+│   │   + wp_remote_get()
+│   │   + is_wp_error()
+│   │   + wp_remote_retrieve_response_code()
+│   │   + wp_remote_retrieve_body()
+│   │   + sanitize_text_field()
+│   │   + sanitize_textarea_field()
+│   │   + sanitize_email()
+│   │   + is_email()
+│   │   + apply_filters()
+│   │   + wp_mail()
+│   │   + esc_url_raw()
+│   │   + wp_parse_url()
+│   │   + wpautop()
+│   │   + esc_html()
+│   │   + esc_attr()
+│   │   + esc_url()
+│   │   + test_release()
+│   │   + test_response()
+│   │   + reset_test_state()
+│   │   + expect_true()
+│   ├── settings.php
+│   │   + set_test_settings()
+│   │   │   # Sustituye la opción de ajustes del plugin.
+│   │   + render_contact_form()
+│   │   │   # Pinta el shortcode completo con los ajustes actuales.
+│   │   + capture_output()
+│   │   │   # Devuelve lo que imprime una función.
+│   └── wp-stubs-contact.php
+│       + Test_Json_Response()
+│       │   # Sustituye la salida JSON de WordPress para poder inspeccionarla.
+│       + wp_send_json_success()
+│       + wp_send_json_error()
+│       + wp_send_json()
+│       + get_transient()
+│       + set_transient()
+│       + delete_transient()
+│       + get_option()
+│       + add_option()
+│       + update_option()
+│       + wp_salt()
+│       + wp_unslash()
+│       + wp_verify_nonce()
+│       + wp_is_uuid()
+│       + wp_date()
+│       + url_to_postid()
+│       + get_the_title()
+│       + home_url()
+│       + admin_url()
+│       + get_bloginfo()
+│       + wp_specialchars_decode()
+│       + wp_json_encode()
+│       + nocache_headers()
+│       + current_user_can()
+│       + esc_html__()
+│       + sanitize_hex_color()
+│       + wp_kses_post()
+│       + wp_strip_all_tags()
+│       + add_settings_error()
+│       + wp_enqueue_style()
+│       + wp_enqueue_script()
+│       + did_action()
+│       + wp_style_is()
+│       + get_privacy_policy_url()
+│       + wp_nonce_field()
+│       + wp_generate_uuid4()
+│       + esc_textarea()
 └── uninstall.php
     + formularios_pw_uninstall_cleanup()
-    │   # Elimina cron de retención para evitar ejecuciones huérfanas.
+    │   # Elimina el cron de retención, los ajustes y la clave de ALTCHA.
 <!-- TREE:END -->
 
 
