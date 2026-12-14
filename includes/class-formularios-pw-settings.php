@@ -70,13 +70,40 @@ final class Formularios_PW_Settings
     );
 
     /**
-     * KEYS - Claves admitidas dentro de la opción.
+     * MAX_TITLE_LENGTH - Longitud máxima del título del formulario.
      */
-    private const KEYS = array(
-        'email',
-        'whatsapp',
-        'phone',
-        'legend_html',
+    public const MAX_TITLE_LENGTH = 120;
+
+    /**
+     * MAX_BUTTON_TEXT_LENGTH - Longitud máxima del texto del botón de envío.
+     */
+    public const MAX_BUTTON_TEXT_LENGTH = 60;
+
+    /**
+     * BLOCKS - Bloques del shortcode que pueden ordenarse, con su nombre en Ajustes.
+     */
+    public const BLOCKS = array(
+        'legend' => 'Leyenda',
+        'form' => 'Formulario de contacto',
+        'buttons' => 'Botones de teléfono y WhatsApp',
+    );
+
+    /**
+     * DEFAULTS - Claves admitidas dentro de la opción y su valor si no están guardadas.
+     *
+     * Los valores del diseño reproducen el aspecto anterior a la 0.10.0, así que una
+     * instalación existente se ve igual hasta que el administrador cambie algo.
+     */
+    private const DEFAULTS = array(
+        'email' => '',
+        'whatsapp' => '',
+        'phone' => '',
+        'legend_html' => '',
+        'form_title' => 'Cuéntanos qué necesitas',
+        'button_text' => 'Enviar consulta',
+        'button_background' => '#d71920',
+        'button_color' => '#ffffff',
+        'block_order' => 'legend,form,buttons',
     );
 
     /**
@@ -89,6 +116,7 @@ final class Formularios_PW_Settings
         add_action('admin_menu', array(__CLASS__, 'add_page'));
         add_action('admin_init', array(__CLASS__, 'register_setting'));
         add_action('admin_notices', array(__CLASS__, 'render_old_constants_notice'));
+        add_action('admin_enqueue_scripts', array(__CLASS__, 'enqueue_assets'));
         add_filter('plugin_action_links_' . FORMULARIOS_PW_BASENAME, array(__CLASS__, 'action_links'));
         self::migrate_legend();
     }
@@ -153,7 +181,7 @@ final class Formularios_PW_Settings
     }
 
     /**
-     * all - Devuelve todos los ajustes guardados, con cadena vacía en los que falten.
+     * all - Devuelve todos los ajustes guardados, con su valor predeterminado en los que falten.
      *
      * @return array<string,string> Ajustes indexados por clave.
      */
@@ -162,11 +190,66 @@ final class Formularios_PW_Settings
         $stored = get_option(self::OPTION, array());
         $stored = is_array($stored) ? $stored : array();
         $settings = array();
-        foreach (self::KEYS as $key) {
-            $settings[$key] = isset($stored[$key]) && is_scalar($stored[$key]) ? (string) $stored[$key] : '';
+        foreach (self::DEFAULTS as $key => $default) {
+            $settings[$key] = isset($stored[$key]) && is_scalar($stored[$key]) ? (string) $stored[$key] : $default;
         }
 
         return $settings;
+    }
+
+    /**
+     * defaults - Devuelve los valores predeterminados de todos los ajustes.
+     *
+     * @return array<string,string> Valores indexados por clave.
+     */
+    public static function defaults(): array
+    {
+        return self::DEFAULTS;
+    }
+
+    /**
+     * block_order - Devuelve el orden de los bloques, o el predeterminado si el guardado no es válido.
+     *
+     * @return string[] Claves de BLOCKS en el orden en que se muestran.
+     */
+    public static function block_order(): array
+    {
+        $order = self::parse_block_order(self::get('block_order'));
+
+        return $order ?? self::parse_block_order(self::DEFAULTS['block_order']);
+    }
+
+    /**
+     * parse_block_order - Convierte «legend,form,buttons» en lista si contiene cada bloque una vez.
+     *
+     * @param string $raw Orden separado por comas.
+     * @return string[]|null Lista de bloques o null si no es una ordenación válida.
+     */
+    public static function parse_block_order(string $raw): ?array
+    {
+        $order = array_map('trim', explode(',', $raw));
+        $expected = array_keys(self::BLOCKS);
+        $sorted = $order;
+        sort($sorted);
+        sort($expected);
+
+        return $sorted === $expected ? $order : null;
+    }
+
+    /**
+     * button_colors - Devuelve los colores del botón de envío, validados como hexadecimales.
+     *
+     * @return array{background:string,color:string} Colores listos para el CSS.
+     */
+    public static function button_colors(): array
+    {
+        $colors = array();
+        foreach (array('background' => 'button_background', 'color' => 'button_color') as $name => $key) {
+            $color = (string) sanitize_hex_color(self::get($key));
+            $colors[$name] = '' !== $color ? strtolower($color) : self::DEFAULTS[$key];
+        }
+
+        return $colors;
     }
 
     /**
@@ -305,7 +388,62 @@ final class Formularios_PW_Settings
         $legend = trim((string) ($input['legend_html'] ?? ''));
         $clean['legend_html'] = current_user_can('unfiltered_html') ? $legend : wp_kses_post($legend);
 
+        // Los ajustes de diseño que no lleguen en el envío conservan su valor actual.
+        $clean['form_title'] = array_key_exists('form_title', $input)
+            ? self::limit_length(trim(sanitize_text_field((string) $input['form_title'])), self::MAX_TITLE_LENGTH)
+            : $previous['form_title'];
+
+        if (array_key_exists('button_text', $input)) {
+            $text = self::limit_length(trim(sanitize_text_field((string) $input['button_text'])), self::MAX_BUTTON_TEXT_LENGTH);
+            $clean['button_text'] = '' !== $text ? $text : self::DEFAULTS['button_text'];
+        } else {
+            $clean['button_text'] = $previous['button_text'];
+        }
+
+        foreach (array('button_background' => 'El color de fondo del botón', 'button_color' => 'El color del texto del botón') as $key => $label) {
+            $clean[$key] = $previous[$key];
+            if (!array_key_exists($key, $input)) {
+                continue;
+            }
+            $raw = trim((string) $input[$key]);
+            $color = (string) sanitize_hex_color($raw);
+            if ('' === $raw) {
+                $clean[$key] = self::DEFAULTS[$key];
+            } elseif ('' === $color) {
+                self::settings_error($key, $label . ' no es un color válido; no se ha guardado.');
+            } else {
+                $clean[$key] = strtolower($color);
+            }
+        }
+
+        $clean['block_order'] = $previous['block_order'];
+        if (array_key_exists('block_order', $input)) {
+            $order = self::parse_block_order((string) $input['block_order']);
+            if (null === $order) {
+                self::settings_error('block_order', 'El orden de los bloques no es válido; no se ha guardado.');
+            } else {
+                $clean['block_order'] = implode(',', $order);
+            }
+        }
+
         return $clean;
+    }
+
+    /**
+     * enqueue_assets - Carga el selector de colores y la ordenación de bloques en la pantalla de ajustes.
+     *
+     * @param string $hook Pantalla del panel que se está cargando.
+     * @return void
+     */
+    public static function enqueue_assets(string $hook): void
+    {
+        if ('settings_page_' . self::PAGE !== $hook) {
+            return;
+        }
+
+        $path = 'assets/js/admin-settings.js';
+        wp_enqueue_style('wp-color-picker');
+        wp_enqueue_script('formularios-pw-admin-settings', FORMULARIOS_PW_URL . $path, array('jquery', 'jquery-ui-sortable', 'wp-color-picker'), (string) filemtime(FORMULARIOS_PW_DIR . $path), true);
     }
 
     /**
@@ -402,8 +540,10 @@ final class Formularios_PW_Settings
                     </tr>
                 </table>
 
+                <?php self::render_design_sections(); ?>
+
                 <h2>Leyenda</h2>
-                <p>Texto destacado encima del formulario, por ejemplo una oferta. Vacía: no se muestra.</p>
+                <p>Texto destacado, por ejemplo una oferta. Su posición se elige en «Orden de los bloques». Vacía: no se muestra.</p>
                 <?php
                 wp_editor(
                     $settings['legend_html'],
@@ -427,6 +567,63 @@ final class Formularios_PW_Settings
                 <?php submit_button(); ?>
             </form>
         </div>
+        <?php
+    }
+
+    /**
+     * render_design_sections - Pinta las secciones «Formulario», «Botón de envío» y «Orden de los bloques».
+     *
+     * @return void
+     */
+    public static function render_design_sections(): void
+    {
+        $settings = self::all();
+        $name = self::OPTION;
+        ?>
+                <h2>Formulario</h2>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="formularios-pw-form-title">Título del formulario</label></th>
+                        <td>
+                            <input id="formularios-pw-form-title" class="regular-text" type="text" name="<?php echo esc_attr($name); ?>[form_title]" value="<?php echo esc_attr($settings['form_title']); ?>" maxlength="<?php echo esc_attr((string) self::MAX_TITLE_LENGTH); ?>">
+                            <p class="description">Vacío: el formulario se muestra sin título.</p>
+                        </td>
+                    </tr>
+                </table>
+
+                <h2>Botón de envío</h2>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="formularios-pw-button-text">Texto del botón</label></th>
+                        <td>
+                            <input id="formularios-pw-button-text" class="regular-text" type="text" name="<?php echo esc_attr($name); ?>[button_text]" value="<?php echo esc_attr($settings['button_text']); ?>" maxlength="<?php echo esc_attr((string) self::MAX_BUTTON_TEXT_LENGTH); ?>">
+                            <p class="description">Vacío: «<?php echo esc_html(self::DEFAULTS['button_text']); ?>».</p>
+                        </td>
+                    </tr>
+                    <?php foreach (array('button_background' => 'Color de fondo', 'button_color' => 'Color del texto') as $key => $label) : ?>
+                    <tr>
+                        <th scope="row"><label for="formularios-pw-<?php echo esc_attr(str_replace('_', '-', $key)); ?>"><?php echo esc_html($label); ?></label></th>
+                        <td>
+                            <input id="formularios-pw-<?php echo esc_attr(str_replace('_', '-', $key)); ?>" class="formularios-pw-color" type="text" name="<?php echo esc_attr($name . '[' . $key . ']'); ?>" value="<?php echo esc_attr($settings[$key]); ?>" data-default-color="<?php echo esc_attr(self::DEFAULTS[$key]); ?>" maxlength="7">
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </table>
+                <p class="description">Mientras se envía la consulta, el botón se ve gris.</p>
+
+                <h2>Orden de los bloques</h2>
+                <p>Arrastra los bloques o usa las flechas. Los bloques vacíos no se muestran.</p>
+                <input type="hidden" class="formularios-pw-block-order" name="<?php echo esc_attr($name); ?>[block_order]" value="<?php echo esc_attr(implode(',', self::block_order())); ?>">
+                <ol class="formularios-pw-blocks" style="max-width:420px;margin:0 0 1em;padding:0;list-style:none">
+                    <?php foreach (self::block_order() as $block) : ?>
+                    <li class="formularios-pw-block" data-block="<?php echo esc_attr($block); ?>" style="display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:8px 10px;border:1px solid #c3c4c7;border-radius:4px;background:#fff;cursor:move">
+                        <span class="dashicons dashicons-menu" aria-hidden="true"></span>
+                        <span class="formularios-pw-block-name" style="flex:1"><?php echo esc_html(self::BLOCKS[$block]); ?></span>
+                        <button type="button" class="button button-small formularios-pw-block-up" aria-label="<?php echo esc_attr('Subir «' . self::BLOCKS[$block] . '»'); ?>">↑</button>
+                        <button type="button" class="button button-small formularios-pw-block-down" aria-label="<?php echo esc_attr('Bajar «' . self::BLOCKS[$block] . '»'); ?>">↓</button>
+                    </li>
+                    <?php endforeach; ?>
+                </ol>
         <?php
     }
 

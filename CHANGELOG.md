@@ -2,6 +2,24 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.10.0
+
+- Formulario más compacto: desaparecen los textos «Usaremos estos datos solamente para
+  atender tu consulta» (con el enlace a la política de privacidad) y «También puedes
+  contactarnos aquí». Espacio vertical uniforme entre campos (10 px), también cuando el
+  tema da márgenes propios a los campos, y botón de envío sin sombra.
+- Ajuste «Título del formulario» (por defecto «Cuéntanos qué necesitas»). Vacío: no se
+  muestra ni ocupa espacio.
+- Sección «Botón de envío»: texto (por defecto «Enviar consulta»), color de fondo (rojo
+  `#d71920`) y color del texto (`#ffffff`) con el selector de colores de WordPress. Los
+  colores se validan como hexadecimales y llegan al CSS como variables, por encima de los
+  estilos del tema. Mientras se envía, el botón se ve gris.
+- Sección «Orden de los bloques»: leyenda, formulario y botones de teléfono/WhatsApp se
+  ordenan arrastrando o con flechas. Los bloques vacíos no dejan hueco ni separador (la
+  separación la pone el contenedor y la zona de botones ya no lleva línea superior).
+- Las instalaciones existentes conservan sus ajustes; lo nuevo toma los valores que
+  reproducen el aspecto anterior, incluido el orden leyenda, formulario, botones.
+
 ## 0.9.0
 
 - Leyenda con el editor de WordPress (pestañas Visual y de código): negrita, cursiva,

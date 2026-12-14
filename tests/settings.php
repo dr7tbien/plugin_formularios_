@@ -68,7 +68,7 @@ expect_true(strpos($mobile, 'codepty-contact__alternative--combined') !== false 
 $first_close = strpos($mobile, '</a>');
 expect_true($first_close !== false && $first_close < strpos($mobile, '<a ', strpos($mobile, '<a ') + 1), 'El combinado no debe anidar enlaces.');
 expect_true(strpos($html, 'class="codepty-contact__number" data-contact-method="combined">+507 6672 6470</span>') !== false, 'En escritorio el número debe verse como texto para copiar.');
-expect_true(strpos($html, 'También puedes contactarnos aquí:') !== false, 'Debe mantenerse la introducción de las alternativas.');
+expect_true(strpos($html, 'También puedes contactarnos') === false && strpos($html, 'alternatives-intro') === false, 'Los botones ya no llevan el texto «También puedes contactarnos aquí».');
 
 set_test_settings(array('email' => 'contacto@example.com', 'phone' => '+507 6123 4567', 'whatsapp' => '+507 6672 6470'));
 $html = Formularios_PW_Contact_Buttons::render();
@@ -157,7 +157,7 @@ $clean = Formularios_PW_Settings::sanitize(array(
 expect_true($clean['email'] === 'contacto@example.com', 'El email debe guardarse saneado.');
 expect_true($clean['whatsapp'] === '+507 6672-6470' && $clean['phone'] === '(507) 6123 4567', 'Los números solo deben recortarse, sin reinterpretarlos.');
 expect_true($clean['legend_html'] === '<p style="background:#d71920">Oferta</p><script>x</script>', 'Con unfiltered_html la leyenda debe guardarse tal cual.');
-expect_true(array_keys($clean) === array('email', 'whatsapp', 'phone', 'legend_html') && !$test_settings_errors, 'Solo deben guardarse claves conocidas y sin errores.');
+expect_true(array_keys($clean) === array_keys(Formularios_PW_Settings::defaults()) && !$test_settings_errors, 'Solo deben guardarse claves conocidas y sin errores.');
 
 $test_denied_capabilities = array('unfiltered_html');
 $clean = Formularios_PW_Settings::sanitize(array('legend_html' => '<p>Oferta</p><script>x</script>'));

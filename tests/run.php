@@ -295,6 +295,7 @@ expect_true(strpos($test_mail['body'], 'Tu clave de verificación es: 4R5Y') !==
 require __DIR__ . '/contact-flow.php';
 require __DIR__ . '/settings.php';
 require __DIR__ . '/altcha-ui.php';
+require __DIR__ . '/design.php';
 
 // «Comprobar de nuevo» (update-core.php?force-check=1) debe ignorar la caché de la release.
 $test_denied_capabilities = array();

@@ -37,6 +37,8 @@
         var verificationView = form.querySelector('.codepty-contact__verification');
         var successView = form.querySelector('.codepty-contact__success');
         var startButton = form.querySelector('.codepty-contact__start');
+        var startLabel = startButton.querySelector('.codepty-contact__start-label');
+        var startText = (startLabel || startButton).textContent.trim() || 'Enviar consulta';
         var confirmButton = form.querySelector('.codepty-contact__confirm');
         var changeEmailButton = form.querySelector('.codepty-contact__change-email');
         var resendButton = form.querySelector('.codepty-contact__resend');
@@ -290,7 +292,7 @@
          * @return {Promise<void>} Operación que termina al mostrar éxito, verificación o error.
          */
         function startContact() {
-            setBusy(startButton, true, 'Enviando…', 'Enviar consulta');
+            setBusy(startButton, true, 'Enviando…', startText);
             setInitialError('');
             return waitForAntispam(4000).then(function () {
                 return request(formulariosPWContact.startAction);
@@ -305,7 +307,7 @@
                 // La respuesta de ALTCHA es de un solo uso: se pide otra para el reintento.
                 reverifyAntispam();
             }).finally(function () {
-                setBusy(startButton, false, 'Enviando…', 'Enviar consulta');
+                setBusy(startButton, false, 'Enviando…', startText);
             });
         }
 

@@ -150,14 +150,19 @@ Toda la configuración está en **Ajustes > Formularios CodePTY** (también hay 
 administradores (`manage_options`), con nonce de la Settings API y todo saneado. Se guarda
 en la opción `formularios_pw_settings`, que se borra al desinstalar el plugin.
 
-La pantalla empieza vacía: no hay valores por defecto ni se copian las antiguas constantes.
+El email, los números y la leyenda empiezan vacíos: no hay valores por defecto ni se copian
+las antiguas constantes. El título, el botón y el orden de los bloques (desde la 0.10.0)
+empiezan con los valores que reproducen el aspecto anterior.
 
 | Ajuste | Uso |
 |---|---|
 | Email que recibe las consultas | Privado, no se muestra en la web. Obligatorio para que el formulario funcione. |
 | Número de WhatsApp | Botón de WhatsApp. Vacío: sin botón. |
 | Número de teléfono | Botón de llamada. Vacío: sin botón. |
-| Leyenda | Editor de WordPress (pestañas Visual y de código) con negrita, cursiva, enlace, listas y color de texto. El fondo, el tamaño y la alineación se ponen con HTML en la pestaña de código. Se muestra arriba del todo, con sus párrafos y saltos de línea; vacía: sin leyenda. |
+| Título del formulario | Por defecto «Cuéntanos qué necesitas». Vacío: sin título y sin hueco. |
+| Botón de envío | Texto (por defecto «Enviar consulta»; vacío vuelve a ese), color de fondo (`#d71920`) y color del texto (`#ffffff`), con el selector de colores de WordPress. Mientras se envía, el botón se ve gris. |
+| Orden de los bloques | Leyenda, formulario (título, campos, ALTCHA y botón) y botones de teléfono/WhatsApp, en cualquier orden, arrastrando o con flechas. Por defecto: leyenda, formulario, botones. |
+| Leyenda | Editor de WordPress (pestañas Visual y de código) con negrita, cursiva, enlace, listas y color de texto. El fondo, el tamaño y la alineación se ponen con HTML en la pestaña de código. Se muestra con sus párrafos y saltos de línea; vacía: sin leyenda. |
 
 La leyenda se guarda tal cual si quien guarda tiene `unfiltered_html` (administradores en un
 sitio normal); si no, se limpia con `wp_kses_post`. Su contenedor no impone fondo, color ni
@@ -165,6 +170,11 @@ tamaño. Al actualizar desde la 0.8.x, la leyenda antigua (texto, colores y tama
 convierte una sola vez en HTML equivalente, para que se vea igual.
 
 Si un valor no es válido no se guarda: se conserva el anterior y se muestra un aviso.
+
+Los colores del botón se escriben en el contenedor del formulario como variables CSS
+(`--codepty-button-bg` y `--codepty-button-color`), solo con colores hexadecimales validados;
+la estructura y el resto del diseño van en clases. Los bloques vacíos no se pintan y la
+separación entre bloques la pone el contenedor (`gap`), así que no quedan huecos.
 
 **Sin email** (o con uno no válido), el formulario se sustituye por el mensaje «El
 formulario de contacto no está disponible en este momento», el servidor rechaza las
@@ -183,8 +193,9 @@ DR Sendmail no está activo o si está activo pero sin el SMTP configurado.
 
 ### Botones de teléfono y WhatsApp
 
-El formulario por email funciona siempre de manera independiente. Debajo aparece el texto
-**También puedes contactarnos aquí:** seguido de los botones que tengan número:
+El formulario por email funciona siempre de manera independiente. Los botones forman su
+propio bloque (sin texto introductorio desde la 0.10.0), cuya posición se elige en «Orden de
+los bloques». Se muestran los que tengan número:
 
 | Números | Resultado |
 |---|---|
@@ -352,7 +363,9 @@ Cubren el actualizador (ausencia de releases, versiones igual/inferior/superior,
 prereleases, errores remotos, URL de descarga no autorizada, caché, limpieza y comprobación
 forzada con «Comprobar de nuevo»); en `tests/settings.php`, los ajustes (saneado, botones
 con números iguales, distintos, uno o ninguno, leyenda (HTML, vacía, migración y saneado con y sin `unfiltered_html`), falta de email y
-aviso de constantes antiguas) y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
+aviso de constantes antiguas); en `tests/design.php`, el título, el botón de envío
+(texto, colores, saneado y gris al desactivarse), las seis ordenaciones de los bloques, los
+bloques vacíos, los valores predeterminados y la conservación de ajustes al actualizar; y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
 clave por email y rechazo), ALTCHA (uso único, caducidad, firma y solución alteradas, clave
 desde constante u opción), las señales antispam, los límites de longitud y el aviso de
 DR Sendmail.
@@ -395,6 +408,11 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 <!-- TREE:START -->
 ├── assets
 │   └── js
+│       ├── admin-settings.js
+│       │   + syncOrder()
+│       │   │   # Ajustes de Formularios CodePTY: selector de colores y orden de los bloques.
+│       │   + move()
+│       │   │   # Sube o baja un bloque una posición y conserva el foco en la flecha pulsada.
 │       ├── altcha-strings.js
 │       └── contact-form.js
 │           + isSmartphone()
@@ -515,6 +533,8 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │   │   │   # Declara CSS, JavaScript y configuración pública del formulario.
 │   │   + render()
 │   │   │   # Genera una instancia accesible con estados inicial, verificación y éxito.
+│   │   + render_form_block()
+│   │   │   # Devuelve el bloque del formulario: título, campos, ALTCHA y botón.
 │   │   + input()
 │   │   │   # Imprime un campo de texto común preservando valores devueltos tras un error.
 │   │   + handle_start()
@@ -613,7 +633,15 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │   │   + legacy_legend_html()
 │   │   │   # Genera el HTML equivalente a una leyenda de la 0.8.x.
 │   │   + all()
-│   │   │   # Devuelve todos los ajustes guardados, con cadena vacía en los que falten.
+│   │   │   # Devuelve todos los ajustes guardados, con su valor predeterminado en los que falten.
+│   │   + defaults()
+│   │   │   # Devuelve los valores predeterminados de todos los ajustes.
+│   │   + block_order()
+│   │   │   # Devuelve el orden de los bloques, o el predeterminado si el guardado no es válido.
+│   │   + parse_block_order()
+│   │   │   # Convierte «legend,form,buttons» en lista si contiene cada bloque una vez.
+│   │   + button_colors()
+│   │   │   # Devuelve los colores del botón de envío, validados como hexadecimales.
 │   │   + get()
 │   │   │   # Devuelve un ajuste concreto o cadena vacía.
 │   │   + recipient()
@@ -630,12 +658,16 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │   │   │   # Añade el enlace «Ajustes» junto a «Desactivar» en la lista de plugins.
 │   │   + sanitize()
 │   │   │   # Sanea lo enviado desde la pantalla de ajustes.
+│   │   + enqueue_assets()
+│   │   │   # Carga el selector de colores y la ordenación de bloques en la pantalla de ajustes.
 │   │   + sanitize_number()
 │   │   │   # Quita etiquetas, saltos de línea y espacios de los extremos.
 │   │   + sanitize_size()
 │   │   │   # Valida el tamaño de la leyenda antigua en rem (solo para migrarla).
 │   │   + render_page()
 │   │   │   # Pinta la pantalla de ajustes.
+│   │   + render_design_sections()
+│   │   │   # Pinta las secciones «Formulario», «Botón de envío» y «Orden de los bloques».
 │   │   + render_old_constants_notice()
 │   │   │   # Avisa si wp-config.php conserva constantes que ya no se usan.
 │   │   + render_missing_email_notice()
@@ -699,6 +731,11 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │   │   │   # Filtra los correos simulados por destinatario.
 │   │   + DR_Sendmail_Config()
 │   │   + is_ready()
+│   ├── design.php
+│   │   + block_positions()
+│   │   │   # Devuelve la posición de cada bloque presente en el HTML del shortcode.
+│   │   + section_inner()
+│   │   │   # Devuelve el contenido del contenedor del shortcode sin espacios en los extremos.
 │   ├── run.php
 │   │   + WP_Error()
 │   │   + add_filter()

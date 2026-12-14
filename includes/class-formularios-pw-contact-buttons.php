@@ -30,7 +30,6 @@ final class Formularios_PW_Contact_Buttons
         ob_start();
         ?>
         <aside class="codepty-contact__alternatives" aria-label="Otras formas de contacto">
-            <p class="codepty-contact__alternatives-intro">También puedes contactarnos aquí:</p>
             <div class="codepty-contact__alternatives-list codepty-contact__alternatives-list--mobile">
                 <?php foreach ($buttons as $button) : ?>
                     <?php if ('whatsapp' === $button['type']) : ?>

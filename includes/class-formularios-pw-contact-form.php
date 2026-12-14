@@ -107,12 +107,43 @@ final class Formularios_PW_Contact_Form
             self::$late_styles_printed = true;
         }
 
-        $values = array();
-        $privacy_url = get_privacy_policy_url();
+        // Los bloques vacíos devuelven cadena vacía y no dejan hueco ni separador.
+        $blocks = array(
+            'legend' => self::render_legend(),
+            'form' => $this->render_form_block($id),
+            'buttons' => Formularios_PW_Contact_Buttons::render(),
+        );
+        $colors = Formularios_PW_Settings::button_colors();
+        $style = '--codepty-button-bg:' . $colors['background'] . ';--codepty-button-color:' . $colors['color'];
         ob_start();
         ?>
-        <section id="<?php echo esc_attr($id); ?>" class="codepty-contact" aria-label="Formulario de contacto">
-            <?php echo self::render_legend(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+        <section id="<?php echo esc_attr($id); ?>" class="codepty-contact" aria-label="Formulario de contacto" style="<?php echo esc_attr($style); ?>">
+            <?php
+            foreach (Formularios_PW_Settings::block_order() as $block) {
+                echo $blocks[$block]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+            }
+            ?>
+        </section>
+        <?php
+        return $late_styles . (string) ob_get_clean();
+    }
+
+    /**
+     * render_form_block - Devuelve el bloque del formulario: título, campos, ALTCHA y botón.
+     *
+     * Sin email configurado devuelve el aviso de formulario no disponible.
+     *
+     * @param string $id Prefijo único de la instancia del formulario.
+     * @return string HTML seguro del bloque.
+     */
+    private function render_form_block(string $id): string
+    {
+        $values = array();
+        $title = Formularios_PW_Settings::get('form_title');
+        $button_text = trim(Formularios_PW_Settings::get('button_text'));
+        $button_text = '' !== $button_text ? $button_text : Formularios_PW_Settings::defaults()['button_text'];
+        ob_start();
+        ?>
             <?php if (!$this->configured_recipient()) : ?>
             <p class="codepty-contact__unavailable" role="status">El formulario de contacto no está disponible en este momento. Inténtalo más tarde<?php echo Formularios_PW_Contact_Buttons::resolve(Formularios_PW_Settings::get('phone'), Formularios_PW_Settings::get('whatsapp')) ? ' o usa las otras formas de contacto' : ''; ?>.</p>
             <?php else : ?>
@@ -128,7 +159,9 @@ final class Formularios_PW_Contact_Form
                 </div>
 
                 <div class="codepty-contact__initial">
-                    <h2 id="<?php echo esc_attr($id); ?>-title" class="codepty-contact__title">Cuéntanos qué necesitas</h2>
+                    <?php if ('' !== trim($title)) : ?>
+                    <h2 id="<?php echo esc_attr($id); ?>-title" class="codepty-contact__title"><?php echo esc_html($title); ?></h2>
+                    <?php endif; ?>
 
                     <?php $this->input($id, 'name', 'Nombre', 'text', $values, 'name'); ?>
                     <?php $this->input($id, 'phone', 'Teléfono', 'tel', $values, 'tel'); ?>
@@ -136,21 +169,14 @@ final class Formularios_PW_Contact_Form
 
                     <div class="codepty-contact__field codepty-contact__field--message">
                         <label class="codepty-contact__sr-only" for="<?php echo esc_attr($id); ?>-message">Mensaje</label>
-                        <textarea id="<?php echo esc_attr($id); ?>-message" name="message" rows="7" maxlength="<?php echo esc_attr((string) self::MAX_MESSAGE_LENGTH); ?>" placeholder="Mensaje" required><?php echo esc_textarea((string) ($values['message'] ?? '')); ?></textarea>
+                        <textarea id="<?php echo esc_attr($id); ?>-message" name="message" rows="5" maxlength="<?php echo esc_attr((string) self::MAX_MESSAGE_LENGTH); ?>" placeholder="Mensaje" required><?php echo esc_textarea((string) ($values['message'] ?? '')); ?></textarea>
                     </div>
-
-                    <p class="codepty-contact__privacy">
-                        Usaremos estos datos solamente para atender tu consulta.
-                        <?php if ($privacy_url) : ?>
-                            <a href="<?php echo esc_url($privacy_url); ?>">Consulta nuestra política de privacidad</a>.
-                        <?php endif; ?>
-                    </p>
 
                     <?php echo Formularios_PW_Antispam::render_field(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 
                     <button class="codepty-contact__submit codepty-contact__start" type="button">
                         <svg class="codepty-contact__start-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg>
-                        <span class="codepty-contact__start-label">Enviar consulta</span>
+                        <span class="codepty-contact__start-label"><?php echo esc_html($button_text); ?></span>
                     </button>
                     <p class="codepty-contact__initial-status" role="alert" aria-live="polite"></p>
                 </div>
@@ -181,10 +207,8 @@ final class Formularios_PW_Contact_Form
                 </div>
             </form>
             <?php endif; ?>
-            <?php echo Formularios_PW_Contact_Buttons::render(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-        </section>
         <?php
-        return $late_styles . (string) ob_get_clean();
+        return trim((string) ob_get_clean());
     }
 
     /**
