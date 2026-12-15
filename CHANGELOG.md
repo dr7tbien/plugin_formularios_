@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.11.0
+
+- Sección «Iconos y números de contacto» en Ajustes: tamaño común de iconos y números en
+  rem (por defecto 1.5, admite decimales, entre 0.8 y 3) y colores del icono de teléfono
+  (`#1261a6`), del icono de WhatsApp (`#25d366`) y de los números (`#263650`), con el
+  selector de colores de WordPress. Valores validados; los no válidos no se guardan.
+- El tamaño se aplica al `font-size` de los números y a `width`, `height` y `flex-basis`
+  de los iconos, mediante variables CSS. Números en negrita, centrados y sin desbordar el
+  botón en móviles estrechos (parten de línea si hace falta).
+- Botón «Restaurar valores predeterminados»: restablece solo esos cuatro ajustes.
+
 ## 0.10.1
 
 - Botones de teléfono y WhatsApp solo con iconos y números: desaparecen los textos

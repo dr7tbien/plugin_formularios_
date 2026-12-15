@@ -104,7 +104,31 @@ final class Formularios_PW_Settings
         'button_background' => '#d71920',
         'button_color' => '#ffffff',
         'block_order' => 'legend,form,buttons',
+        'contact_size' => '1.5',
+        'contact_phone_color' => '#1261a6',
+        'contact_whatsapp_color' => '#25d366',
+        'contact_number_color' => '#263650',
     );
+
+    /**
+     * CONTACT_STYLE_KEYS - Ajustes de «Iconos y números de contacto», con su nombre para los avisos.
+     */
+    private const CONTACT_STYLE_KEYS = array(
+        'contact_size' => 'El tamaño de iconos y números',
+        'contact_phone_color' => 'El color del icono de teléfono',
+        'contact_whatsapp_color' => 'El color del icono de WhatsApp',
+        'contact_number_color' => 'El color de los números',
+    );
+
+    /**
+     * MIN_CONTACT_SIZE - Tamaño mínimo en rem de iconos y números de contacto.
+     */
+    public const MIN_CONTACT_SIZE = 0.8;
+
+    /**
+     * MAX_CONTACT_SIZE - Tamaño máximo en rem de iconos y números de contacto.
+     */
+    public const MAX_CONTACT_SIZE = 3.0;
 
     /**
      * register - Engancha la página, la Settings API, el enlace «Ajustes» y los avisos.
@@ -237,6 +261,48 @@ final class Formularios_PW_Settings
     }
 
     /**
+     * contact_style - Devuelve tamaño y colores de iconos y números de contacto, ya validados.
+     *
+     * @return array{size:string,phone:string,whatsapp:string,number:string} Valores listos para el CSS.
+     */
+    public static function contact_style(): array
+    {
+        $size = self::sanitize_contact_size(self::get('contact_size'));
+        $style = array('size' => (null !== $size && '' !== $size ? $size : self::DEFAULTS['contact_size']) . 'rem');
+        foreach (array('phone' => 'contact_phone_color', 'whatsapp' => 'contact_whatsapp_color', 'number' => 'contact_number_color') as $name => $key) {
+            $color = (string) sanitize_hex_color(self::get($key));
+            $style[$name] = '' !== $color ? strtolower($color) : self::DEFAULTS[$key];
+        }
+
+        return $style;
+    }
+
+    /**
+     * sanitize_contact_size - Valida el tamaño de iconos y números en rem (admite coma decimal).
+     *
+     * @param string $raw Valor escrito.
+     * @return string|null Tamaño normalizado, cadena vacía o null si no es válido o está fuera de rango.
+     */
+    public static function sanitize_contact_size(string $raw): ?string
+    {
+        $raw = trim(str_replace(',', '.', $raw));
+        if ('' === $raw) {
+            return '';
+        }
+
+        if (!preg_match('/^\d+(\.\d+)?$/', $raw)) {
+            return null;
+        }
+
+        $size = (float) $raw;
+        if ($size < self::MIN_CONTACT_SIZE || $size > self::MAX_CONTACT_SIZE) {
+            return null;
+        }
+
+        return self::format_size($size);
+    }
+
+    /**
      * button_colors - Devuelve los colores del botón de envío, validados como hexadecimales.
      *
      * @return array{background:string,color:string} Colores listos para el CSS.
@@ -365,6 +431,17 @@ final class Formularios_PW_Settings
         }
 
         $input = wp_unslash($input);
+
+        // «Restaurar valores predeterminados» solo toca los cuatro ajustes de iconos y números.
+        if (!empty($input['reset_contact_style'])) {
+            $clean = $previous;
+            foreach (array_keys(self::CONTACT_STYLE_KEYS) as $key) {
+                $clean[$key] = self::DEFAULTS[$key];
+            }
+
+            return $clean;
+        }
+
         $clean = array();
 
         $raw_email = trim((string) ($input['email'] ?? ''));
@@ -423,6 +500,25 @@ final class Formularios_PW_Settings
                 self::settings_error('block_order', 'El orden de los bloques no es válido; no se ha guardado.');
             } else {
                 $clean['block_order'] = implode(',', $order);
+            }
+        }
+
+        foreach (self::CONTACT_STYLE_KEYS as $key => $label) {
+            $clean[$key] = $previous[$key];
+            if (!array_key_exists($key, $input)) {
+                continue;
+            }
+            $raw = trim((string) $input[$key]);
+            $value = 'contact_size' === $key ? self::sanitize_contact_size($raw) : (string) sanitize_hex_color($raw);
+            if ('' === $raw) {
+                $clean[$key] = self::DEFAULTS[$key];
+            } elseif (null === $value || '' === $value) {
+                $message = 'contact_size' === $key
+                    ? $label . ' debe ser un número entre ' . self::format_size(self::MIN_CONTACT_SIZE) . ' y ' . self::format_size(self::MAX_CONTACT_SIZE) . ' rem; no se ha guardado.'
+                    : $label . ' no es un color válido; no se ha guardado.';
+                self::settings_error($key, $message);
+            } else {
+                $clean[$key] = strtolower($value);
             }
         }
 
@@ -610,6 +706,28 @@ final class Formularios_PW_Settings
                     <?php endforeach; ?>
                 </table>
                 <p class="description">Mientras se envía la consulta, el botón se ve gris.</p>
+
+                <h2>Iconos y números de contacto</h2>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="formularios-pw-contact-size">Tamaño de iconos y números (rem)</label></th>
+                        <td>
+                            <input id="formularios-pw-contact-size" class="small-text" type="number" name="<?php echo esc_attr($name); ?>[contact_size]" value="<?php echo esc_attr($settings['contact_size']); ?>" min="<?php echo esc_attr(self::format_size(self::MIN_CONTACT_SIZE)); ?>" max="<?php echo esc_attr(self::format_size(self::MAX_CONTACT_SIZE)); ?>" step="any">
+                            <p class="description">Común a iconos y números de teléfono y WhatsApp. Entre <?php echo esc_html(self::format_size(self::MIN_CONTACT_SIZE)); ?> y <?php echo esc_html(self::format_size(self::MAX_CONTACT_SIZE)); ?>; admite decimales.</p>
+                        </td>
+                    </tr>
+                    <?php foreach (array('contact_phone_color' => 'Color del icono de teléfono', 'contact_whatsapp_color' => 'Color del icono de WhatsApp', 'contact_number_color' => 'Color de los números') as $key => $label) : ?>
+                    <tr>
+                        <th scope="row"><label for="formularios-pw-<?php echo esc_attr(str_replace('_', '-', $key)); ?>"><?php echo esc_html($label); ?></label></th>
+                        <td>
+                            <input id="formularios-pw-<?php echo esc_attr(str_replace('_', '-', $key)); ?>" class="formularios-pw-color" type="text" name="<?php echo esc_attr($name . '[' . $key . ']'); ?>" value="<?php echo esc_attr($settings[$key]); ?>" data-default-color="<?php echo esc_attr(self::DEFAULTS[$key]); ?>" maxlength="7">
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </table>
+                <input type="hidden" class="formularios-pw-reset-contact-style" name="<?php echo esc_attr($name); ?>[reset_contact_style]" value="">
+                <p><button type="button" class="button formularios-pw-reset-contact-style-button">Restaurar valores predeterminados</button></p>
+                <p class="description">Restablece solo el tamaño y los colores de esta sección y guarda. El resto de ajustes no cambia.</p>
 
                 <h2>Orden de los bloques</h2>
                 <p>Arrastra los bloques o usa las flechas. Los bloques vacíos no se muestran.</p>

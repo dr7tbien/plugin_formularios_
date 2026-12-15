@@ -161,6 +161,7 @@ empiezan con los valores que reproducen el aspecto anterior.
 | Número de teléfono | Botón de llamada. Vacío: sin botón. |
 | Título del formulario | Por defecto «Cuéntanos qué necesitas». Vacío: sin título y sin hueco. |
 | Botón de envío | Texto (por defecto «Enviar consulta»; vacío vuelve a ese), color de fondo (`#d71920`) y color del texto (`#ffffff`), con el selector de colores de WordPress. Mientras se envía, el botón se ve gris. |
+| Iconos y números de contacto | Tamaño común de iconos y números en rem (por defecto 1.5; decimales; entre 0.8 y 3) y colores del icono de teléfono (`#1261a6`), del icono de WhatsApp (`#25d366`) y de los números (`#263650`). «Restaurar valores predeterminados» restablece solo estos cuatro ajustes. |
 | Orden de los bloques | Leyenda, formulario (título, campos, ALTCHA y botón) y botones de teléfono/WhatsApp, en cualquier orden, arrastrando o con flechas. Por defecto: leyenda, formulario, botones. |
 | Leyenda | Editor de WordPress (pestañas Visual y de código) con negrita, cursiva, enlace, listas y color de texto. El fondo, el tamaño y la alineación se ponen con HTML en la pestaña de código. Se muestra con sus párrafos y saltos de línea; vacía: sin leyenda. |
 
@@ -172,7 +173,9 @@ convierte una sola vez en HTML equivalente, para que se vea igual.
 Si un valor no es válido no se guarda: se conserva el anterior y se muestra un aviso.
 
 Los colores del botón se escriben en el contenedor del formulario como variables CSS
-(`--codepty-button-bg` y `--codepty-button-color`), solo con colores hexadecimales validados;
+(`--codepty-button-bg` y `--codepty-button-color`), igual que el tamaño y los colores de
+iconos y números (`--codepty-contact-size`, `--codepty-phone-color`,
+`--codepty-whatsapp-color` y `--codepty-number-color`), solo con valores validados;
 la estructura y el resto del diseño van en clases. Los bloques vacíos no se pintan y la
 separación entre bloques la pone el contenedor (`gap`), así que no quedan huecos.
 
@@ -367,7 +370,8 @@ forzada con «Comprobar de nuevo»); en `tests/settings.php`, los ajustes (sanea
 con números iguales, distintos, uno o ninguno, leyenda (HTML, vacía, migración y saneado con y sin `unfiltered_html`), falta de email y
 aviso de constantes antiguas); en `tests/design.php`, el título, el botón de envío
 (texto, colores, saneado y gris al desactivarse), las seis ordenaciones de los bloques, los
-bloques vacíos, los valores predeterminados y la conservación de ajustes al actualizar; y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
+bloques vacíos, los valores predeterminados, la conservación de ajustes al actualizar y los
+iconos y números de contacto (tamaño, colores y restauración); y, en `tests/contact-flow.php`, los tres caminos del formulario (envío directo,
 clave por email y rechazo), ALTCHA (uso único, caducidad, firma y solución alteradas, clave
 desde constante u opción), las señales antispam, los límites de longitud y el aviso de
 DR Sendmail.
@@ -642,6 +646,10 @@ wp dr-readme update --target="$(pwd)" --block=TREE
 │   │   │   # Devuelve el orden de los bloques, o el predeterminado si el guardado no es válido.
 │   │   + parse_block_order()
 │   │   │   # Convierte «legend,form,buttons» en lista si contiene cada bloque una vez.
+│   │   + contact_style()
+│   │   │   # Devuelve tamaño y colores de iconos y números de contacto, ya validados.
+│   │   + sanitize_contact_size()
+│   │   │   # Valida el tamaño de iconos y números en rem (admite coma decimal).
 │   │   + button_colors()
 │   │   │   # Devuelve los colores del botón de envío, validados como hexadecimales.
 │   │   + get()

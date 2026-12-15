@@ -63,5 +63,12 @@
             move($(this), 1);
         });
         syncOrder(list);
+
+        // Restaurar: el servidor pone los valores predeterminados de iconos y números y conserva el resto.
+        $('.formularios-pw-reset-contact-style-button').on('click', function () {
+            var form = $(this).closest('form');
+            form.find('.formularios-pw-reset-contact-style').val('1');
+            form.trigger('submit');
+        });
     });
 }(jQuery));

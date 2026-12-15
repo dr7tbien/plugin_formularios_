@@ -61,7 +61,7 @@ set_test_settings(array('email' => 'contacto@example.com'));
 $html = render_contact_form();
 expect_true(strpos($html, '>Cuéntanos qué necesitas</h2>') !== false, 'Por defecto debe verse el título.');
 expect_true(strpos($html, '<span class="codepty-contact__start-label">Enviar consulta</span>') !== false, 'Por defecto el botón debe decir «Enviar consulta».');
-expect_true(strpos($html, 'style="--codepty-button-bg:#d71920;--codepty-button-color:#ffffff"') !== false, 'Los colores del botón deben ir como variables CSS en el contenedor.');
+expect_true(strpos($html, 'style="--codepty-button-bg:#d71920;--codepty-button-color:#ffffff;') !== false, 'Los colores del botón deben ir como variables CSS en el contenedor.');
 expect_true(strpos($html, 'Usaremos estos datos') === false && strpos($html, 'codepty-contact__privacy') === false, 'Debe eliminarse el texto «Usaremos estos datos solamente para atender tu consulta».');
 
 // --- Conservar la configuración de una instalación existente (0.9.0) --------------------------
@@ -129,19 +129,21 @@ expect_true(strpos($html, '<div class="codepty-contact__initial">') !== false &&
 set_test_settings(array('email' => 'contacto@example.com', 'button_text' => 'Pedir <i>cita</i>', 'button_background' => '#0057B8', 'button_color' => '#000'));
 $html = render_contact_form();
 expect_true(strpos($html, '<span class="codepty-contact__start-label">Pedir &lt;i&gt;cita&lt;/i&gt;</span>') !== false, 'El texto del botón debe poder personalizarse y escaparse.');
-expect_true(strpos($html, 'style="--codepty-button-bg:#0057b8;--codepty-button-color:#000"') !== false, 'Los colores personalizados deben llegar a las variables CSS.');
+expect_true(strpos($html, 'style="--codepty-button-bg:#0057b8;--codepty-button-color:#000;') !== false, 'Los colores personalizados deben llegar a las variables CSS.');
 
 set_test_settings(array('email' => 'contacto@example.com', 'button_text' => '  ', 'button_background' => 'red;background:url(x)', 'button_color' => '#fff" onload="x'));
 $html = render_contact_form();
 expect_true(strpos($html, '>Enviar consulta</span>') !== false, 'Un texto del botón vacío debe usar el predeterminado.');
-expect_true(strpos($html, 'style="--codepty-button-bg:#d71920;--codepty-button-color:#ffffff"') !== false && strpos($html, 'url(x)') === false && strpos($html, 'onload="x') === false, 'Un color guardado no válido no debe llegar al HTML.');
+expect_true(strpos($html, 'style="--codepty-button-bg:#d71920;--codepty-button-color:#ffffff;') !== false && strpos($html, 'url(x)') === false && strpos($html, 'onload="x') === false, 'Un color guardado no válido no debe llegar al HTML.');
 
 expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__submit\s*\{[^}]*background:\s*var\(--codepty-button-bg, #d71920\);[^}]*color:\s*var\(--codepty-button-color, #fff\);[^}]*box-shadow:\s*none;/s', $design_css), 'El botón debe usar las variables y no tener sombra.');
 expect_true(strpos($design_css, 'rgba(215, 25, 32, 0.24)') === false, 'Debe eliminarse la sombra roja del botón.');
 expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__submit:disabled,\s*\.codepty-contact \.codepty-contact__submit:disabled:hover\s*\{[^}]*background:\s*#c5cbd3;/s', $design_css), 'Desactivado, el botón debe verse gris aunque tenga colores propios.');
 expect_true(strpos($design_js, "setBusy(startButton, true, 'Enviando…', startText)") !== false && strpos($design_js, "setBusy(startButton, false, 'Enviando…', startText)") !== false, 'Tras enviar, el botón debe recuperar su texto configurado.');
 
-expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__number,\s*\.codepty-contact \.codepty-contact__alternative-number\s*\{[^}]*font-size:\s*1\.3rem;[^}]*font-weight:\s*700;/s', $design_css), 'Los números deben verse a 1.3rem y en negrita.');
+expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__number,\s*\.codepty-contact \.codepty-contact__alternative-number\s*\{[^}]*color:\s*var\(--codepty-number-color, #263650\);[^}]*font-size:\s*var\(--codepty-contact-size, 1\.5rem\);[^}]*font-weight:\s*700;[^}]*overflow-wrap:\s*anywhere;/s', $design_css), 'Los números deben usar el tamaño y el color configurados, en negrita y sin desbordar.');
+expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__alternative-icon\s*\{\s*width:\s*var\(--codepty-contact-size, 1\.5rem\);\s*height:\s*var\(--codepty-contact-size, 1\.5rem\);\s*flex:\s*0 0 var\(--codepty-contact-size, 1\.5rem\);/s', $design_css), 'Los iconos deben usar el tamaño configurado en width, height y flex-basis.');
+expect_true((bool) preg_match('/\.codepty-contact__alternative-icon--phone\s*\{\s*color:\s*var\(--codepty-phone-color, #1261a6\);/s', $design_css) && (bool) preg_match('/\.codepty-contact__alternative-icon--whatsapp\s*\{\s*color:\s*var\(--codepty-whatsapp-color, #25d366\);/s', $design_css), 'Los iconos deben usar sus colores configurados.');
 expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__alternative\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s', $design_css), 'Iconos y números deben ir centrados.');
 
 // --- Formulario compacto -----------------------------------------------------------------------
@@ -188,4 +190,51 @@ $page = capture_output(array(Formularios_PW_Settings::class, 'render_design_sect
 expect_true(strpos($page, 'Título del formulario') !== false && strpos($page, 'Botón de envío') !== false && strpos($page, 'Orden de los bloques') !== false, 'La pantalla debe tener las secciones nuevas.');
 expect_true(strpos($page, 'value="buttons,legend,form"') !== false && strpos($page, 'data-block="buttons"') < strpos($page, 'data-block="legend"') && strpos($page, 'data-block="legend"') < strpos($page, 'data-block="form"'), 'La lista debe mostrar el orden guardado.');
 expect_true(strpos($page, 'data-default-color="#d71920"') !== false && strpos($page, 'data-default-color="#ffffff"') !== false, 'El selector de colores debe conocer los colores predeterminados.');
+set_test_settings(array('email' => 'contacto@example.com'));
+
+// --- Iconos y números de contacto (0.11.0) ---------------------------------------------------
+
+set_test_settings(array('email' => 'contacto@example.com', 'phone' => '91 545 6750'));
+$style = Formularios_PW_Settings::contact_style();
+expect_true($style === array('size' => '1.5rem', 'phone' => '#1261a6', 'whatsapp' => '#25d366', 'number' => '#263650'), 'Iconos y números deben tener los valores predeterminados.');
+expect_true(strpos(render_contact_form(), ';--codepty-contact-size:1.5rem;--codepty-phone-color:#1261a6;--codepty-whatsapp-color:#25d366;--codepty-number-color:#263650"') !== false, 'Tamaño y colores deben llegar como variables CSS.');
+
+set_test_settings(array('email' => 'contacto@example.com', 'contact_size' => '1.25', 'contact_phone_color' => '#ABCDEF', 'contact_whatsapp_color' => '#000', 'contact_number_color' => '#112233'));
+expect_true(strpos(render_contact_form(), '--codepty-contact-size:1.25rem;--codepty-phone-color:#abcdef;--codepty-whatsapp-color:#000;--codepty-number-color:#112233') !== false, 'Los valores personalizados deben aplicarse.');
+
+set_test_settings(array('email' => 'contacto@example.com', 'contact_size' => '9;color:red', 'contact_phone_color' => 'url(x)'));
+$html = render_contact_form();
+expect_true(strpos($html, '--codepty-contact-size:1.5rem;--codepty-phone-color:#1261a6') !== false && strpos($html, 'url(x)') === false && strpos($html, 'color:red') === false, 'Un valor guardado no válido no debe llegar al HTML.');
+
+foreach (array('1.5' => '1.5', '1,75' => '1.75', ' 2 ' => '2', '0.8' => '0.8', '3' => '3', '1.50' => '1.5') as $raw => $expected) {
+    expect_true(Formularios_PW_Settings::sanitize_contact_size((string) $raw) === $expected, 'El tamaño «' . $raw . '» debe admitirse como ' . $expected . '.');
+}
+foreach (array('0.7', '3.1', 'abc', '-1', '1e1', '1.5rem', '1.5;x') as $raw) {
+    expect_true(Formularios_PW_Settings::sanitize_contact_size($raw) === null, 'El tamaño «' . $raw . '» debe rechazarse.');
+}
+
+set_test_settings(array('email' => 'contacto@example.com', 'contact_size' => '2', 'contact_number_color' => '#111111'));
+$test_settings_errors = array();
+$clean = Formularios_PW_Settings::sanitize(array('contact_size' => '1,2', 'contact_phone_color' => '#FF0000', 'contact_whatsapp_color' => '', 'contact_number_color' => 'negro'));
+expect_true($clean['contact_size'] === '1.2' && $clean['contact_phone_color'] === '#ff0000' && $clean['contact_whatsapp_color'] === '#25d366' && $clean['contact_number_color'] === '#111111', 'Tamaño y colores deben sanearse; vacío vuelve al predeterminado y no válido conserva el anterior.');
+expect_true(count($test_settings_errors) === 1, 'Un color no válido debe avisar al administrador.');
+$clean = Formularios_PW_Settings::sanitize(array('contact_size' => '5'));
+expect_true($clean['contact_size'] === '2' && count($test_settings_errors) === 2, 'Un tamaño fuera de rango no debe guardarse y debe avisar.');
+
+// Restaurar valores predeterminados: solo los cuatro ajustes de iconos y números.
+$saved = array('email' => 'contacto@example.com', 'phone' => '91 545 6750', 'whatsapp' => '', 'legend_html' => '<p>Oferta</p>', 'form_title' => 'Título', 'button_text' => 'Pedir cita', 'button_background' => '#0057b8', 'button_color' => '#000000', 'block_order' => 'buttons,form,legend', 'contact_size' => '2.2', 'contact_phone_color' => '#ff0000', 'contact_whatsapp_color' => '#00ff00', 'contact_number_color' => '#0000ff');
+set_test_settings($saved);
+$test_settings_errors = array();
+$clean = Formularios_PW_Settings::sanitize(array('email' => 'otro@example.com', 'form_title' => 'Cambiado sin guardar', 'contact_size' => '2.9', 'reset_contact_style' => '1'));
+$expected = array_merge($saved, array('contact_size' => '1.5', 'contact_phone_color' => '#1261a6', 'contact_whatsapp_color' => '#25d366', 'contact_number_color' => '#263650'));
+ksort($clean);
+ksort($expected);
+expect_true($clean === $expected && !$test_settings_errors, 'Restaurar debe devolver a los valores predeterminados solo iconos y números, sin tocar el resto.');
+$clean = Formularios_PW_Settings::sanitize(array_merge($saved, array('reset_contact_style' => '')));
+expect_true($clean['contact_size'] === '2.2' && !isset($clean['reset_contact_style']), 'Sin pulsar Restaurar se guarda normalmente y la marca no se guarda.');
+
+$page = capture_output(array(Formularios_PW_Settings::class, 'render_design_sections'));
+expect_true(strpos($page, 'Iconos y números de contacto') !== false && strpos($page, 'Tamaño de iconos y números (rem)') !== false && strpos($page, 'Restaurar valores predeterminados') !== false, 'La pantalla debe tener la sección de iconos y números con su botón.');
+expect_true(strpos($page, 'data-default-color="#1261a6"') !== false && strpos($page, 'data-default-color="#25d366"') !== false && strpos($page, 'data-default-color="#263650"') !== false && strpos($page, 'step="any"') !== false, 'Colores con el selector de WordPress y tamaño con decimales.');
+expect_true(strpos($admin_js, "form.find('.formularios-pw-reset-contact-style').val('1')") !== false, 'El botón Restaurar debe enviar la marca de restauración.');
 set_test_settings(array('email' => 'contacto@example.com'));

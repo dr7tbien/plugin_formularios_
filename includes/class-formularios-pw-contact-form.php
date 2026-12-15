@@ -114,7 +114,10 @@ final class Formularios_PW_Contact_Form
             'buttons' => Formularios_PW_Contact_Buttons::render(),
         );
         $colors = Formularios_PW_Settings::button_colors();
-        $style = '--codepty-button-bg:' . $colors['background'] . ';--codepty-button-color:' . $colors['color'];
+        $contact = Formularios_PW_Settings::contact_style();
+        $style = '--codepty-button-bg:' . $colors['background'] . ';--codepty-button-color:' . $colors['color']
+            . ';--codepty-contact-size:' . $contact['size'] . ';--codepty-phone-color:' . $contact['phone']
+            . ';--codepty-whatsapp-color:' . $contact['whatsapp'] . ';--codepty-number-color:' . $contact['number'];
         ob_start();
         ?>
         <section id="<?php echo esc_attr($id); ?>" class="codepty-contact" aria-label="Formulario de contacto" style="<?php echo esc_attr($style); ?>">

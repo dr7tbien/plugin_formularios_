@@ -456,8 +456,8 @@
 }
 
 .codepty-contact__combined-phone {
-    width: 54px;
-    flex: 0 0 54px;
+    width: calc(var(--codepty-contact-size, 1.5rem) + 30px);
+    flex: 0 0 calc(var(--codepty-contact-size, 1.5rem) + 30px);
     justify-content: center;
     border-right: 1px solid #d8e1ec;
 }
@@ -479,18 +479,19 @@
     outline: 0;
 }
 
-.codepty-contact__alternative-icon {
-    width: 23px;
-    height: 23px;
-    flex: 0 0 23px;
+/* Tamaño y colores de iconos y números: variables saneadas que el plugin pone desde Ajustes. */
+.codepty-contact .codepty-contact__alternative-icon {
+    width: var(--codepty-contact-size, 1.5rem);
+    height: var(--codepty-contact-size, 1.5rem);
+    flex: 0 0 var(--codepty-contact-size, 1.5rem);
 }
 
-.codepty-contact__alternative-icon--phone {
-    color: #1261a6;
+.codepty-contact .codepty-contact__alternative-icon--phone {
+    color: var(--codepty-phone-color, #1261a6);
 }
 
-.codepty-contact__alternative-icon--whatsapp {
-    color: #25d366;
+.codepty-contact .codepty-contact__alternative-icon--whatsapp {
+    color: var(--codepty-whatsapp-color, #25d366);
 }
 
 /* Escritorio (por defecto): números como texto. Smartphone: enlaces para llamar o abrir WhatsApp. */
@@ -524,6 +525,8 @@
 
 /* Solo iconos y números (sin «Teléfono» ni «WhatsApp»), centrados en móvil y escritorio. */
 .codepty-contact .codepty-contact__alternative {
+    min-width: 0;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     text-align: center;
@@ -537,9 +540,14 @@
 
 .codepty-contact .codepty-contact__number,
 .codepty-contact .codepty-contact__alternative-number {
-    font-size: 1.3rem;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--codepty-number-color, #263650);
+    font-size: var(--codepty-contact-size, 1.5rem);
     font-weight: 700;
     line-height: 1.2;
+    /* En móviles estrechos el número parte de línea antes que desbordar el botón. */
+    overflow-wrap: anywhere;
 }
 
 .codepty-contact__number {
