@@ -35,12 +35,12 @@ final class Formularios_PW_Contact_Buttons
                     <?php if ('whatsapp' === $button['type']) : ?>
                         <a class="codepty-contact__alternative codepty-contact__alternative--whatsapp" href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp" aria-label="<?php echo esc_attr('Abrir WhatsApp con el número ' . $button['display']); ?>">
                             <?php echo self::whatsapp_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-                            <span>WhatsApp <?php echo esc_html($button['display']); ?></span>
+                            <span class="codepty-contact__alternative-number"><?php echo esc_html($button['display']); ?></span>
                         </a>
                     <?php elseif ('phone' === $button['type']) : ?>
                         <a class="codepty-contact__alternative codepty-contact__alternative--phone" href="<?php echo esc_url($button['tel_url'], array('tel')); ?>" data-contact-method="phone" aria-label="<?php echo esc_attr('Llamar al número ' . $button['display']); ?>">
                             <?php echo self::phone_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-                            <span>Llamar al <?php echo esc_html($button['display']); ?></span>
+                            <span class="codepty-contact__alternative-number"><?php echo esc_html($button['display']); ?></span>
                         </a>
                     <?php else : ?>
                         <div class="codepty-contact__alternative codepty-contact__alternative--combined">
@@ -49,7 +49,7 @@ final class Formularios_PW_Contact_Buttons
                             </a>
                             <a class="codepty-contact__combined-whatsapp" href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp" aria-label="<?php echo esc_attr('Abrir WhatsApp con el número ' . $button['display']); ?>">
                                 <?php echo self::whatsapp_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-                                <span><?php echo esc_html($button['display']); ?></span>
+                                <span class="codepty-contact__alternative-number"><?php echo esc_html($button['display']); ?></span>
                             </a>
                         </div>
                     <?php endif; ?>
@@ -62,17 +62,8 @@ final class Formularios_PW_Contact_Buttons
                             <?php echo self::phone_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                         <?php endif; ?>
                         <?php if ('phone' !== $button['type']) : ?>
-                            <?php echo self::whatsapp_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+                            <a class="codepty-contact__alternative-icon-link" href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp" aria-label="<?php echo esc_attr('Abrir WhatsApp con el número ' . $button['display']); ?>"><?php echo self::whatsapp_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
                         <?php endif; ?>
-                        <span class="codepty-contact__alternative-label">
-                            <?php if ('phone' === $button['type']) : ?>
-                                Teléfono:
-                            <?php elseif ('whatsapp' === $button['type']) : ?>
-                                <a href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp">WhatsApp</a>:
-                            <?php else : ?>
-                                Teléfono y <a href="<?php echo esc_url($button['whatsapp_url']); ?>" target="_blank" rel="noopener noreferrer" data-contact-method="whatsapp">WhatsApp</a>:
-                            <?php endif; ?>
-                        </span>
                         <span class="codepty-contact__number" data-contact-method="<?php echo esc_attr($button['type']); ?>"><?php echo esc_html($button['display']); ?></span>
                     </p>
                 <?php endforeach; ?>

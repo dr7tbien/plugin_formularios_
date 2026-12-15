@@ -522,6 +522,26 @@
     font-weight: 700;
 }
 
+/* Solo iconos y números (sin «Teléfono» ni «WhatsApp»), centrados en móvil y escritorio. */
+.codepty-contact .codepty-contact__alternative {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.codepty-contact__alternative-icon-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
+
+.codepty-contact .codepty-contact__number,
+.codepty-contact .codepty-contact__alternative-number {
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
 .codepty-contact__number {
     font-weight: 700;
     letter-spacing: 0.02em;

@@ -68,12 +68,16 @@ expect_true(strpos($mobile, 'codepty-contact__alternative--combined') !== false 
 $first_close = strpos($mobile, '</a>');
 expect_true($first_close !== false && $first_close < strpos($mobile, '<a ', strpos($mobile, '<a ') + 1), 'El combinado no debe anidar enlaces.');
 expect_true(strpos($html, 'class="codepty-contact__number" data-contact-method="combined">+507 6672 6470</span>') !== false, 'En escritorio el número debe verse como texto para copiar.');
+expect_true(strpos($html, 'Teléfono') === false && strpos($html, '>WhatsApp<') === false && strpos($html, 'WhatsApp:') === false && strpos($html, 'Llamar al +') === false, 'Los botones solo deben mostrar iconos y números, sin textos visibles.');
+expect_true(substr_count($html, 'codepty-contact__alternative-icon--phone') === 2 && substr_count($html, 'codepty-contact__alternative-icon--whatsapp') === 2 && substr_count($html, '>+507 6672 6470</span>') === 2, 'Con números iguales deben verse los dos iconos y un único número (móvil y escritorio).');
+expect_true(strpos($html, 'class="codepty-contact__alternative-icon-link" href="https://wa.me/50766726470"') !== false, 'En escritorio el icono de WhatsApp debe enlazar a wa.me.');
 expect_true(strpos($html, 'También puedes contactarnos') === false && strpos($html, 'alternatives-intro') === false, 'Los botones ya no llevan el texto «También puedes contactarnos aquí».');
 
 set_test_settings(array('email' => 'contacto@example.com', 'phone' => '+507 6123 4567', 'whatsapp' => '+507 6672 6470'));
 $html = Formularios_PW_Contact_Buttons::render();
 expect_true(strpos($html, 'codepty-contact__alternative--combined') === false, 'Números distintos no deben mostrar el combinado.');
 expect_true(strpos($html, 'href="tel:+50761234567"') !== false && strpos($html, 'href="https://wa.me/50766726470"') !== false, 'Cada botón debe usar su propio número.');
+expect_true(substr_count($html, 'codepty-contact__alternative-number') === 2 && strpos($html, 'Teléfono') === false, 'Con números distintos deben mantenerse dos botones, solo con iconos y números.');
 expect_true(strpos($html, 'data-contact-method="phone">+507 6123 4567</span>') !== false && strpos($html, 'data-contact-method="whatsapp">+507 6672 6470</span>') !== false, 'En escritorio deben verse los dos números como texto.');
 
 set_test_settings(array('email' => 'contacto@example.com', 'phone' => '+507 6123 4567'));

@@ -141,6 +141,9 @@ expect_true(strpos($design_css, 'rgba(215, 25, 32, 0.24)') === false, 'Debe elim
 expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__submit:disabled,\s*\.codepty-contact \.codepty-contact__submit:disabled:hover\s*\{[^}]*background:\s*#c5cbd3;/s', $design_css), 'Desactivado, el botón debe verse gris aunque tenga colores propios.');
 expect_true(strpos($design_js, "setBusy(startButton, true, 'Enviando…', startText)") !== false && strpos($design_js, "setBusy(startButton, false, 'Enviando…', startText)") !== false, 'Tras enviar, el botón debe recuperar su texto configurado.');
 
+expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__number,\s*\.codepty-contact \.codepty-contact__alternative-number\s*\{[^}]*font-size:\s*1\.3rem;[^}]*font-weight:\s*700;/s', $design_css), 'Los números deben verse a 1.3rem y en negrita.');
+expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__alternative\s*\{[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s', $design_css), 'Iconos y números deben ir centrados.');
+
 // --- Formulario compacto -----------------------------------------------------------------------
 
 expect_true((bool) preg_match('/\.codepty-contact \.codepty-contact__field\s*\{\s*margin:\s*0 0 10px;/s', $design_css), 'Los campos deben tener el mismo espacio vertical.');

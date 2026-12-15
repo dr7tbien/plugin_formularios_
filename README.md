@@ -206,7 +206,9 @@ los bloques». Se muestran los que tengan número:
 
 Se muestran en móvil y en escritorio. En smartphones son enlaces para llamar (`tel:`) o
 abrir WhatsApp (`wa.me`). En escritorio, tabletas o sin JavaScript, el número se ve como
-texto que se selecciona con un clic para copiarlo, y «WhatsApp» enlaza a `wa.me`.
+texto que se selecciona con un clic para copiarlo, y el icono de WhatsApp enlaza a `wa.me`.
+Desde la 0.10.1 solo se ven los iconos y los números (1.3rem, negrita, centrados), sin los
+textos «Teléfono» ni «WhatsApp».
 
 El plugin no modifica ni interpreta los números: se muestran tal como se escriben (solo se
 quitan espacios de los extremos). Los enlaces se construyen con sus dígitos; `tel:` conserva

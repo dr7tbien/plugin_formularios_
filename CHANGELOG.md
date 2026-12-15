@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de Formularios CodePTY se documentan en este archivo.
 
+## 0.10.1
+
+- Botones de teléfono y WhatsApp solo con iconos y números: desaparecen los textos
+  «Teléfono», «WhatsApp», «Teléfono y WhatsApp» (con sus dos puntos) y «Llamar al». Con
+  números iguales se ven los dos iconos y un único número; con números distintos, dos
+  botones. Iconos, colores, enlaces y medición sin cambios; en escritorio el enlace a
+  WhatsApp pasa al icono.
+- Números a 1.3rem y en negrita, con iconos y números centrados en móvil y escritorio.
+
 ## 0.10.0
 
 - Formulario más compacto: desaparecen los textos «Usaremos estos datos solamente para
